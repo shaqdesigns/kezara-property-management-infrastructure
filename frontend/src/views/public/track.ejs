@@ -1,0 +1,43 @@
+<%- include('../partials/head') %>
+<%- include('../partials/header') %>
+<% const val = function (k) { return (form && form[k]) || ''; }; %>
+
+<section class="page-hero">
+  <div class="wrap">
+    <p class="eyebrow">Track a request</p>
+    <h1>Where is my repair?</h1>
+    <p class="lead">Enter the reference we gave you and the phone number you used.</p>
+  </div>
+</section>
+
+<section class="wrap page narrow">
+  <% if (notFound) { %><p class="notice bad" role="alert">We could not find a request with that reference and phone number. Check both and try again.</p><% } %>
+
+  <form method="post" action="/track" class="form" novalidate>
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <div class="field">
+      <label for="reference">Reference</label>
+      <input id="reference" name="reference" type="text" maxlength="20" required placeholder="SR-2026-ABC123" value="<%= val('reference') %>">
+    </div>
+    <div class="field">
+      <label for="phone">Phone number used</label>
+      <input id="phone" name="phone" type="tel" inputmode="tel" maxlength="20" required placeholder="0712 345 678" value="<%= val('phone') %>">
+    </div>
+    <button class="btn" type="submit">Check status</button>
+  </form>
+
+  <% if (result) { %>
+    <div class="card result">
+      <p class="card-title"><%= result.reference %></p>
+      <p><span class="badge s-<%= result.status %>"><%= pretty(result.status) %></span></p>
+      <dl class="facts">
+        <dt>Property</dt><dd><%= result.propertyName %></dd>
+        <dt>Problem</dt><dd><%= pretty(result.category) %> (<%= pretty(result.urgency) %>)</dd>
+        <dt>Reported</dt><dd><%= fmtDate(result.createdAt) %></dd>
+        <dt>Last update</dt><dd><%= fmtDate(result.updatedAt) %></dd>
+      </dl>
+    </div>
+  <% } %>
+</section>
+
+<%- include('../partials/footer') %>

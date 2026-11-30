@@ -1,0 +1,18 @@
+{
+  "name": "Kezara Property & Infrastructure",
+  "short_name": "Kezara",
+  "description": "Property management, facilities maintenance, cleaning, and construction.",
+  "start_url": "/portal/login",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0B234A",
+  "theme_color": "#0B234A",
+  "icons": [
+    {
+      "src": "/img/logo-mark.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -1,0 +1,55 @@
+<%- include('../partials/head') %>
+<%- include('../partials/admin-nav') %>
+<h1>Reports &amp; analytics</h1>
+
+<h2>Revenue by division</h2>
+<div class="stats">
+  <div class="stat"><strong>KES <%= report.revenue.managementFeesPaid %></strong><span>Management fees paid (Unpaid: KES <%= report.revenue.managementFeesUnpaid %>)</span></div>
+  <div class="stat"><strong>KES <%= report.revenue.cleaningRevenue %></strong><span>Cleaning bookings revenue</span></div>
+  <div class="stat"><strong>KES <%= report.revenue.constructionPaid %></strong><span>Construction paid (Issued: KES <%= report.revenue.constructionIssued %>)</span></div>
+</div>
+
+<h2>Portfolio &amp; occupancy</h2>
+<div class="stats">
+  <div class="stat"><strong><%= report.portfolio.activeClients %></strong><span>Active owners (Repeat: <%= report.portfolio.repeatClients %>)</span></div>
+  <div class="stat"><strong><%= report.portfolio.totalProperties %></strong><span>Managed properties</span></div>
+  <div class="stat"><strong><%= report.portfolio.occupiedUnits %> / <%= report.portfolio.totalUnits %></strong><span>Occupied units</span></div>
+</div>
+
+<h2>Maintenance performance</h2>
+<div class="stats">
+  <div class="stat"><strong><%= report.maintenance.totalRequests %></strong><span>Total requests (Open: <%= report.maintenance.openRequests %>)</span></div>
+  <div class="stat"><strong><%= report.maintenance.completedRequests %></strong><span>Completed requests</span></div>
+  <div class="stat"><strong><%= report.maintenance.avgCompletionHours %> hrs</strong><span>Average completion time</span></div>
+</div>
+
+<% const cats = Object.entries(report.maintenance.byCategory || {}); %>
+<% if (cats.length) { %>
+<h3>Requests by category</h3>
+<div class="table-wrap"><table class="table">
+  <thead><tr><th>Category</th><th>Count</th></tr></thead>
+  <tbody>
+    <% cats.forEach(function (entry) { %>
+      <tr><td><%= pretty(entry[0]) %></td><td><%= entry[1] %></td></tr>
+    <% }) %>
+  </tbody>
+</table></div>
+<% } %>
+
+<h2>Vendor &amp; technician performance</h2>
+<div class="table-wrap"><table class="table">
+  <thead><tr><th>Vendor</th><th>Trade</th><th>Assigned jobs</th><th>Completed</th><th>Total spend (KES)</th></tr></thead>
+  <tbody>
+    <% if (!report.vendorPerformance.length) { %><tr><td colspan="5">No vendors added yet.</td></tr><% } %>
+    <% report.vendorPerformance.forEach(function (v) { %>
+      <tr>
+        <td><%= v.vendorName %></td>
+        <td><%= pretty(v.trade) %></td>
+        <td><%= v.totalJobs %></td>
+        <td><%= v.completedJobs %></td>
+        <td><%= v.totalSpend %></td>
+      </tr>
+    <% }) %>
+  </tbody>
+</table></div>
+<%- include('../partials/admin-end') %>

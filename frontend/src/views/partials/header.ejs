@@ -1,0 +1,21 @@
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="wrap bar">
+    <a class="brand" href="/" aria-label="<%= site.name %> home">
+      <img src="/img/logo-mark.svg" alt="" width="34" height="34">
+      <span class="brand-text"><strong>KEZARA</strong><small>Property &amp; Infrastructure Group</small></span>
+    </a>
+    <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button>
+    <nav id="site-nav" class="site-nav" aria-label="Main">
+      <% services.forEach(function (s) { %>
+        <a href="/services/<%= s.slug %>"<%- currentPath === '/services/' + s.slug ? ' aria-current="page"' : '' %>><%= s.title %></a>
+      <% }) %>
+      <a href="/house-hunting"<%- currentPath === '/house-hunting' ? ' aria-current="page"' : '' %>>House Hunting</a>
+      <a href="/about"<%- currentPath === '/about' ? ' aria-current="page"' : '' %>>About</a>
+      <a href="/contact"<%- currentPath === '/contact' ? ' aria-current="page"' : '' %>>Contact</a>
+      <a href="/portal/login"<%- currentPath.indexOf('/portal') === 0 ? ' aria-current="page"' : '' %>>Portal</a>
+      <a class="btn btn-small" href="/quote">Get a quote</a>
+    </nav>
+  </div>
+</header>
+<main id="main">

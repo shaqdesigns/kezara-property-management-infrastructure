@@ -1,0 +1,88 @@
+<%- include('../partials/head') %>
+<%- include('../partials/header') %>
+
+<section class="page-hero">
+  <div class="wrap">
+    <p class="eyebrow">House Hunting</p>
+    <h1>Available units to let</h1>
+    <p class="lead">Verified vacant apartments and commercial spaces managed by Kezara.</p>
+  </div>
+</section>
+
+<section class="wrap page">
+  <form method="get" action="/house-hunting" class="filters" style="margin-bottom:24px">
+    <input name="q" value="<%= filters.q %>" placeholder="Search estate, unit type (e.g. 2BR)..." maxlength="80">
+    <input name="county" value="<%= filters.county %>" placeholder="County (e.g. Nairobi)" maxlength="60">
+    <input name="maxRent" type="number" min="0" step="500" value="<%= filters.maxRent %>" placeholder="Max rent (KES)">
+    <button class="btn btn-small" type="submit">Filter</button>
+    <a class="btn btn-small btn-ghost" href="/house-hunting">Reset</a>
+  </form>
+
+  <% if (!listings.length) { %>
+    <div class="box">
+      <p>No vacant units match your filter right now. <a href="/quote?division=PROPERTY_MANAGEMENT">Tell us what you're looking for</a> and we will notify you when a unit opens up.</p>
+    </div>
+  <% } else { %>
+    <div class="cards three">
+      <% listings.forEach(function (item) { %>
+        <article class="card">
+          <% if (item.media && item.media.length) { %>
+            <% const photos = item.media.filter(function (m) { return m.mediaType === 'IMAGE'; }); %>
+            <% const videos = item.media.filter(function (m) { return m.mediaType === 'VIDEO'; }); %>
+            <div style="margin-bottom:12px">
+              <% if (photos.length) { %>
+                <img src="/media/listings/<%= photos[0].id %>" alt="<%= photos[0].caption || item.propertyName %>" style="width:100%;height:190px;object-fit:cover;border-radius:8px">
+                <% if (photos.length > 1) { %>
+                  <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">
+                    <% photos.slice(1).forEach(function (ph) { %>
+                      <a href="/media/listings/<%= ph.id %>" target="_blank" rel="noopener">
+                        <img src="/media/listings/<%= ph.id %>" alt="<%= ph.caption || ph.fileName %>" style="width:52px;height:40px;object-fit:cover;border-radius:4px;border:1px solid var(--line)">
+                      </a>
+                    <% }) %>
+                  </div>
+                <% } %>
+              <% } %>
+              <% videos.forEach(function (vid) { %>
+                <video controls style="width:100%;max-height:190px;border-radius:8px;background:#000;margin-top:6px">
+                  <source src="/media/listings/<%= vid.id %>" type="<%= vid.contentType %>">
+                </video>
+              <% }) %>
+            </div>
+          <% } %>
+          <p class="eyebrow"><%= item.county %> &middot; <%= pretty(item.segment) %></p>
+          <h3><%= item.propertyName %> &mdash; Unit <%= item.unitNumber %></h3>
+          <p class="muted"><%= item.address %></p>
+          <p>
+            <% if (item.unitType) { %><span class="badge"><%= item.unitType %></span> <% } %>
+            <% if (item.floorLabel) { %><span class="badge"><%= item.floorLabel %></span> <% } %>
+          </p>
+          <% if (item.monthlyRent != null) { %>
+            <p><strong>KES <%= item.monthlyRent %> / month</strong></p>
+          <% } %>
+          <% if (item.latitude != null && item.longitude != null) { %>
+            <% const d = 0.005; const lat = Number(item.latitude); const lng = Number(item.longitude); %>
+            <div style="margin:12px 0">
+              <iframe
+                title="Map for <%= item.propertyName %>"
+                src="https://www.openstreetmap.org/export/embed.html?bbox=<%= lng - d %>,<%= lat - d %>,<%= lng + d %>,<%= lat + d %>&amp;layer=mapnik&amp;marker=<%= lat %>,<%= lng %>"
+                style="width:100%;height:170px;border:1px solid var(--line);border-radius:8px"
+                loading="lazy"></iframe>
+            </div>
+            <p class="actions">
+              <a class="btn btn-small" href="/quote?division=PROPERTY_MANAGEMENT">Book viewing / Inquire</a>
+              <a class="btn btn-small btn-ghost" href="https://www.google.com/maps/dir/?api=1&amp;destination=<%= lat %>,<%= lng %>" target="_blank" rel="noopener">Get directions</a>
+            </p>
+          <% } else { %>
+            <p class="actions">
+              <a class="btn btn-small" href="/quote?division=PROPERTY_MANAGEMENT">Book viewing / Inquire</a>
+              <a class="btn btn-small btn-ghost" href="https://www.google.com/maps/search/?api=1&amp;query=<%= encodeURIComponent(item.address + ', ' + item.county) %>" target="_blank" rel="noopener">View on map</a>
+            </p>
+          <% } %>
+        </article>
+      <% }) %>
+    </div>
+  <% } %>
+</section>
+
+<%- include('../partials/footer') %>
+<%- include('../partials/end') %>

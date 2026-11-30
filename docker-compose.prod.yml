@@ -1,0 +1,56 @@
+services:
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      PORT: 8080
+      DB_HOST: ${DB_HOST}
+      DB_PORT: ${DB_PORT:-1433}
+      DB_NAME: ${DB_NAME:-KezaraDB}
+      DB_USER: ${DB_USER:-kezara_app}
+      DB_PASSWORD: ${DB_PASSWORD}
+      DB_ENCRYPT: ${DB_ENCRYPT:-true}
+      DB_TRUST_CERT: ${DB_TRUST_CERT:-false}
+      JWT_SECRET: ${JWT_SECRET}
+      JWT_TTL_MINUTES: ${JWT_TTL_MINUTES:-480}
+      PUBLIC_API_KEY: ${PUBLIC_API_KEY}
+      SWAGGER_ENABLED: "false"
+      ADMIN_NAME: ${ADMIN_NAME:-Kezara Admin}
+      ADMIN_EMAIL: ${ADMIN_EMAIL}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+      PORTAL_BASE_URL: ${PORTAL_BASE_URL}
+      EMAIL_API_URL: ${EMAIL_API_URL:-https://api.brevo.com/v3/smtp/email}
+      EMAIL_API_KEY: ${EMAIL_API_KEY:-}
+      EMAIL_FROM: ${EMAIL_FROM:-noreply@kezara.co.ke}
+      STAFF_ALERT_EMAIL: ${STAFF_ALERT_EMAIL:-}
+      WHATSAPP_API_URL: ${WHATSAPP_API_URL:-}
+      WHATSAPP_TOKEN: ${WHATSAPP_TOKEN:-}
+      STAFF_ALERT_WHATSAPP: ${STAFF_ALERT_WHATSAPP:-}
+    volumes:
+      - kezara_uploads:/app/uploads
+
+  frontend:
+    build: ./frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      PORT: 3000
+      NODE_ENV: production
+      API_BASE_URL: http://backend:8080
+      PUBLIC_API_KEY: ${PUBLIC_API_KEY}
+      COOKIE_SECRET: ${COOKIE_SECRET}
+      TRUST_PROXY: ${TRUST_PROXY:-1}
+      CONTACT_PHONE: ${CONTACT_PHONE:-}
+      CONTACT_EMAIL: ${CONTACT_EMAIL:-}
+      CONTACT_ADDRESS: ${CONTACT_ADDRESS:-}
+      WHATSAPP_NUMBER: ${WHATSAPP_NUMBER:-}
+      EARB_NO: ${EARB_NO:-}
+      NCA_NO: ${NCA_NO:-}
+
+volumes:
+  kezara_uploads:

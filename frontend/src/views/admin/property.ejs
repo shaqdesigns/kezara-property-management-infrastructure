@@ -1,0 +1,173 @@
+<%- include('../partials/head') %>
+<%- include('../partials/admin-nav') %>
+<p><a href="/admin/properties">&larr; Back to properties</a></p>
+<h1><%= property.name %></h1>
+<p>
+  <strong>Owner:</strong> <%= property.clientName %> &middot;
+  <strong>Address:</strong> <%= property.address %>, <%= property.county %> &middot;
+  <strong>Segment:</strong> <%= pretty(property.segment) %> &middot;
+  <strong>House hunting:</strong>
+  <span class="badge <%= property.listingConfirmed ? 's-ACTIVE' : 's-NEW' %>">
+    <%= property.listingConfirmed ? 'Landlord confirmed' : 'Awaiting landlord confirmation' %>
+  </span>
+</p>
+
+<% if (inviteToken) { %>
+  <% const inviteUrl = baseUrl + '/portal/set-password?token=' + encodeURIComponent(inviteToken); %>
+  <p class="notice ok" role="status">
+    Tenant set-password link (dev preview):
+    <a href="<%= inviteUrl %>" target="_blank" rel="noopener"><%= inviteUrl %></a>
+  </p>
+<% } %>
+<% if (formError) { %><p class="notice bad" role="alert"><%= formError %></p><% } %>
+
+<h2>Units</h2>
+<div class="table-wrap"><table class="table">
+  <thead><tr><th>Unit</th><th>Floor</th><th>Type</th><th>Rent (KES)</th><th>Current tenant</th><th>House Hunting</th></tr></thead>
+  <tbody>
+    <% if (!units.length) { %>
+      <tr><td colspan="6">No units added yet.</td></tr>
+    <% } %>
+    <% units.forEach(function (u) { %>
+      <tr>
+        <td><%= u.unitNumber %></td>
+        <td><%= u.floorLabel || '—' %></td>
+        <td><%= u.unitType || '—' %></td>
+        <td><%= u.monthlyRent != null ? u.monthlyRent : '—' %></td>
+        <td><%= u.activeTenantName || 'Vacant' %></td>
+        <td>
+          <% if (u.activeTenancyId) { %>
+            <span class="badge s-ENDED">Hidden (Occupied)</span>
+          <% } else { %>
+            <span class="badge <%= u.listedForRent ? 's-ACTIVE' : 's-ENDED' %>"><%= u.listedForRent ? 'Visible' : 'Disabled' %></span>
+            <form method="post" action="/admin/properties/<%= property.id %>/units/<%= u.id %>/toggle-listing" class="inline">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <button class="btn btn-small btn-ghost" type="submit"><%= u.listedForRent ? 'Disable' : 'Enable' %></button>
+            </form>
+          <% } %>
+        </td>
+      </tr>
+    <% }) %>
+  </tbody>
+</table></div>
+
+<h2>Property photos &amp; videos (for landlord confirmation &amp; house hunting)</h2>
+<% if (media && media.length) { %>
+  <div class="cards three" style="margin-bottom:16px">
+    <% media.forEach(function (m) { %>
+      <div class="box">
+        <% if (m.mediaType === 'VIDEO') { %>
+          <video controls style="width:100%;max-height:180px;border-radius:8px;background:#000">
+            <source src="/admin/properties/<%= property.id %>/media/<%= m.id %>" type="<%= m.contentType %>">
+          </video>
+        <% } else { %>
+          <img src="/admin/properties/<%= property.id %>/media/<%= m.id %>" alt="<%= m.caption || m.fileName %>" style="width:100%;height:160px;object-fit:cover;border-radius:8px">
+        <% } %>
+        <p>
+          <span class="badge"><%= m.unitNumber ? 'Unit ' + m.unitNumber : 'Property-wide' %></span>
+          <small><%= m.caption || m.fileName %></small>
+        </p>
+        <form method="post" action="/admin/properties/<%= property.id %>/media/<%= m.id %>/delete" class="inline">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <button class="btn btn-small btn-ghost" type="submit">Remove</button>
+        </form>
+      </div>
+    <% }) %>
+  </div>
+<% } %>
+<form method="post" action="/admin/properties/<%= property.id %>/media?_csrf=<%= encodeURIComponent(csrfToken) %>" enctype="multipart/form-data" class="form box">
+  <p class="muted"><small>You can upload up to 10 photos and 2 videos per unit (select multiple files at once).</small></p>
+  <div class="two-col">
+    <div class="field"><label for="pm-unit">Target unit</label>
+      <select id="pm-unit" name="unitId">
+        <option value="">-- Property-wide (shared) --</option>
+        <% units.forEach(function (u) { %><option value="<%= u.id %>">Unit <%= u.unitNumber %></option><% }) %>
+      </select>
+    </div>
+    <div class="field"><label for="pm-cap">Caption (optional)</label><input id="pm-cap" name="caption" maxlength="200" placeholder="e.g. Living room, kitchen, tour video"></div>
+  </div>
+  <div class="field"><label for="pm-file">Photos or videos (JPEG, PNG, WebP, MP4, WebM, max 25 MB each)</label><input id="pm-file" name="files" type="file" accept="image/*,video/mp4,video/webm" multiple required></div>
+  <button class="btn btn-small" type="submit">Upload media</button>
+</form>
+
+<h2>Map pin &amp; directions (GPS coordinates)</h2>
+<form method="post" action="/admin/properties/<%= property.id %>/location" class="form box">
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <p class="muted"><small>Tip: Right-click the apartment on Google Maps and click the coordinates to copy them (e.g. Nairobi is around <code>-1.2921, 36.8219</code>).</small></p>
+  <div class="two-col">
+    <div class="field"><label for="loc-lat">Latitude</label><input id="loc-lat" name="latitude" type="number" step="0.000001" min="-90" max="90" value="<%= property.latitude != null ? property.latitude : '' %>" placeholder="-1.292100"></div>
+    <div class="field"><label for="loc-lng">Longitude</label><input id="loc-lng" name="longitude" type="number" step="0.000001" min="-180" max="180" value="<%= property.longitude != null ? property.longitude : '' %>" placeholder="36.821900"></div>
+  </div>
+  <button class="btn btn-small" type="submit">Save map pin</button>
+</form>
+
+<h2>Tenancies</h2>
+<div class="table-wrap"><table class="table">
+  <thead><tr><th>Unit</th><th>Tenant</th><th>Phone</th><th>Email</th><th>Start</th><th>Status</th><th>Password</th><th></th></tr></thead>
+  <tbody>
+    <% if (!tenancies.length) { %>
+      <tr><td colspan="8">No tenancies yet.</td></tr>
+    <% } %>
+    <% tenancies.forEach(function (t) { %>
+      <tr>
+        <td><%= t.unitNumber %></td>
+        <td><%= t.tenantName %></td>
+        <td><%= t.tenantPhone || '—' %></td>
+        <td><%= t.tenantEmail %></td>
+        <td><%= t.startDate %></td>
+        <td><%= pretty(t.status) %></td>
+        <td><%= t.passwordSet ? 'Set' : 'Pending invite' %></td>
+        <td>
+          <% if (t.status === 'ACTIVE') { %>
+            <form method="post" action="/admin/properties/<%= property.id %>/tenancies/<%= t.id %>/resend-invite" class="inline">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <button class="btn btn-small" type="submit">Resend link</button>
+            </form>
+            <form method="post" action="/admin/properties/<%= property.id %>/tenancies/<%= t.id %>/end" class="inline">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <button class="btn btn-small btn-ghost" type="submit">End tenancy</button>
+            </form>
+          <% } %>
+        </td>
+      </tr>
+    <% }) %>
+  </tbody>
+</table></div>
+
+<h2>Add a unit</h2>
+<form method="post" action="/admin/properties/<%= property.id %>/units" class="form box">
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <div class="field"><label for="u-num">Unit number</label><input id="u-num" name="unitNumber" required maxlength="30" placeholder="e.g. 4B"></div>
+  <div class="field"><label for="u-floor">Floor (optional)</label><input id="u-floor" name="floorLabel" maxlength="40"></div>
+  <div class="field"><label for="u-type">Type (optional)</label><input id="u-type" name="unitType" maxlength="40" placeholder="e.g. 2BR"></div>
+  <div class="field"><label for="u-rent">Monthly rent KES (optional)</label><input id="u-rent" name="monthlyRent" type="number" step="0.01" min="0"></div>
+  <button class="btn" type="submit">Add unit</button>
+</form>
+
+<h2>Bulk import units (CSV)</h2>
+<form method="post" action="/admin/properties/<%= property.id %>/units/import" class="form box">
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <div class="field"><label for="u-csv">CSV (unitNumber,floorLabel,unitType,monthlyRent)</label>
+    <textarea id="u-csv" name="csv" rows="4" required placeholder="unitNumber,floorLabel,unitType,monthlyRent&#10;A1,1st,2BR,45000&#10;A2,1st,1BR,30000"></textarea>
+  </div>
+  <button class="btn" type="submit">Import units</button>
+</form>
+
+<% const vacantUnits = units.filter(function (u) { return !u.activeTenancyId; }); %>
+<% if (vacantUnits.length) { %>
+<h2>Onboard a tenant</h2>
+<form method="post" action="/admin/properties/<%= property.id %>/tenancies" class="form box">
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <div class="field"><label for="t-unit">Vacant unit</label>
+    <select id="t-unit" name="unitId" required>
+      <% vacantUnits.forEach(function (u) { %><option value="<%= u.id %>"><%= u.unitNumber %></option><% }) %>
+    </select>
+  </div>
+  <div class="field"><label for="t-name">Tenant full name</label><input id="t-name" name="fullName" required maxlength="120"></div>
+  <div class="field"><label for="t-email">Email (optional if SMS/WhatsApp)</label><input id="t-email" name="email" type="email" maxlength="180"></div>
+  <div class="field"><label for="t-phone">Phone</label><input id="t-phone" name="phone" required placeholder="0712345678"></div>
+  <div class="field"><label for="t-start">Tenancy start date</label><input id="t-start" name="startDate" type="date" required></div>
+  <button class="btn" type="submit">Onboard tenant</button>
+</form>
+<% } %>
+<%- include('../partials/admin-end') %>

@@ -1,0 +1,149 @@
+<%- include('../partials/head') %>
+<%- include('../partials/admin-nav') %>
+<% const p = detail.project; %>
+<p><a href="/admin/projects">&larr; All projects</a></p>
+<h1><%= p.reference %>: <%= p.name %> <span class="badge s-<%= p.status === 'ACTIVE' ? 'ACTIVE' : (p.status === 'COMPLETED' ? 'COMPLETED' : 'NEW') %>"><%= pretty(p.status) %></span></h1>
+<p><strong>Client:</strong> <%= p.clientName %> &middot; <strong>Location:</strong> <%= p.location %> &middot; <strong>Contract:</strong> KES <%= p.contractValue %> (<%= p.contingencyPct %>% contingency)</p>
+<% if (formError) { %><p class="notice bad" role="alert"><%= formError %></p><% } %>
+
+<form method="post" action="/admin/projects/<%= p.id %>/status" class="filters">
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <select name="status">
+    <% ['PLANNING','ACTIVE','ON_HOLD','COMPLETED','CANCELLED'].forEach(function (st) { %>
+      <option value="<%= st %>"<%- p.status === st ? ' selected' : '' %>><%= pretty(st) %></option>
+    <% }) %>
+  </select>
+  <button class="btn btn-small" type="submit">Update project status</button>
+</form>
+
+<h2>Milestone stages</h2>
+<div class="table-wrap"><table class="table">
+  <thead><tr><th>#</th><th>Stage</th><th>Target</th><th>Status</th><th>Update</th></tr></thead>
+  <tbody>
+    <% detail.stages.forEach(function (s) { %>
+      <tr>
+        <td><%= s.sortOrder %></td>
+        <td><%= s.name %></td>
+        <td><%= s.targetDate || '—' %></td>
+        <td><span class="badge s-<%= s.status === 'COMPLETED' ? 'COMPLETED' : (s.status === 'IN_PROGRESS' ? 'IN_PROGRESS' : 'NEW') %>"><%= pretty(s.status) %></span></td>
+        <td>
+          <form method="post" action="/admin/projects/<%= p.id %>/stages/<%= s.id %>/status" class="inline">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <select name="status">
+              <option value="PENDING"<%- s.status === 'PENDING' ? ' selected' : '' %>>Pending</option>
+              <option value="IN_PROGRESS"<%- s.status === 'IN_PROGRESS' ? ' selected' : '' %>>In progress</option>
+              <option value="COMPLETED"<%- s.status === 'COMPLETED' ? ' selected' : '' %>>Completed</option>
+            </select>
+            <button class="btn btn-small" type="submit">Save</button>
+          </form>
+        </td>
+      </tr>
+    <% }) %>
+  </tbody>
+</table></div>
+
+<form method="post" action="/admin/projects/<%= p.id %>/stages" class="filters" style="margin-top:12px">
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <input name="sortOrder" type="number" min="1" value="<%= detail.stages.length + 1 %>" style="width:80px" required>
+  <input name="name" required maxlength="120" placeholder="Add milestone stage">
+  <input name="targetDate" type="date">
+  <button class="btn btn-small" type="submit">Add stage</button>
+</form>
+
+<h2>Budget lines (Estimated: KES <%= detail.totalEstimated %> | Actual: KES <%= detail.totalActual %>)</h2>
+<div class="table-wrap"><table class="table">
+  <thead><tr><th>Category</th><th>Description</th><th>Estimated (KES)</th><th>Actual (KES)</th></tr></thead>
+  <tbody>
+    <% if (!detail.budgetLines.length) { %><tr><td colspan="4">No budget lines yet.</td></tr><% } %>
+    <% detail.budgetLines.forEach(function (b) { %>
+      <tr><td><%= b.category %></td><td><%= b.description %></td><td><%= b.estimatedAmount %></td><td><%= b.actualAmount %></td></tr>
+    <% }) %>
+  </tbody>
+</table></div>
+<form method="post" action="/admin/projects/<%= p.id %>/budget" class="filters" style="margin-top:12px">
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <input name="category" required maxlength="80" placeholder="Category (e.g. Materials)">
+  <input name="description" required maxlength="200" placeholder="Description">
+  <input name="estimatedAmount" type="number" step="0.01" min="0" required placeholder="Estimated KES">
+  <input name="actualAmount" type="number" step="0.01" min="0" value="0" placeholder="Actual KES">
+  <button class="btn btn-small" type="submit">Add budget line</button>
+</form>
+
+<h2>Payment certificates</h2>
+<div class="table-wrap"><table class="table">
+  <thead><tr><th>Ref</th><th>Title</th><th>Stage</th><th>Amount (KES)</th><th>Status</th><th></th></tr></thead>
+  <tbody>
+    <% if (!detail.certificates.length) { %><tr><td colspan="6">No payment certificates issued yet.</td></tr><% } %>
+    <% detail.certificates.forEach(function (c) { %>
+      <tr>
+        <td><%= c.reference %></td>
+        <td><%= c.title %></td>
+        <td><%= c.stageName || '—' %></td>
+        <td><%= c.amount %></td>
+        <td><span class="badge s-<%= c.status === 'PAID' ? 'ACTIVE' : 'NEW' %>"><%= pretty(c.status) %></span></td>
+        <td>
+          <% if (c.status === 'ISSUED') { %>
+            <form method="post" action="/admin/projects/<%= p.id %>/certificates/<%= c.id %>/paid" class="inline">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <button class="btn btn-small" type="submit">Mark paid</button>
+            </form>
+          <% } %>
+        </td>
+      </tr>
+    <% }) %>
+  </tbody>
+</table></div>
+<form method="post" action="/admin/projects/<%= p.id %>/certificates" class="filters" style="margin-top:12px">
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <select name="stageId">
+    <option value="">-- Stage (optional) --</option>
+    <% detail.stages.forEach(function (s) { %><option value="<%= s.id %>"><%= s.name %></option><% }) %>
+  </select>
+  <input name="title" required maxlength="140" placeholder="e.g. 30% Mobilisation Deposit">
+  <input name="amount" type="number" step="0.01" min="1" required placeholder="Amount KES">
+  <button class="btn btn-small" type="submit">Issue certificate</button>
+</form>
+
+<div class="two-col" style="margin-top:24px">
+  <div>
+    <h2>Site updates</h2>
+    <form method="post" action="/admin/projects/<%= p.id %>/updates" class="form box">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <div class="field"><label for="su-stage">Stage (optional)</label>
+        <select id="su-stage" name="stageId"><option value="">-- General --</option><% detail.stages.forEach(function (s) { %><option value="<%= s.id %>"><%= s.name %></option><% }) %></select>
+      </div>
+      <div class="field"><label for="su-title">Title</label><input id="su-title" name="title" required maxlength="140"></div>
+      <div class="field"><label for="su-notes">Notes</label><textarea id="su-notes" name="notes" rows="3" required maxlength="2000"></textarea></div>
+      <div class="field"><label for="su-photo">Photo URL (optional)</label><input id="su-photo" name="photoUrl" maxlength="300"></div>
+      <button class="btn btn-small" type="submit">Post update</button>
+    </form>
+    <% detail.updates.forEach(function (u) { %>
+      <div class="box" style="margin-top:12px">
+        <p><strong><%= u.title %></strong> <% if (u.stageName) { %><span class="badge"><%= u.stageName %></span><% } %><br><small class="muted"><%= fmtDate(u.createdAt) %> <%= u.authorName ? 'by ' + u.authorName : '' %></small></p>
+        <p class="pre"><%= u.notes %></p>
+      </div>
+    <% }) %>
+  </div>
+
+  <div>
+    <h2>Subcontractors</h2>
+    <form method="post" action="/admin/projects/<%= p.id %>/subcontractors" class="form box">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <div class="field"><label for="sub-v">Existing vendor (optional)</label>
+        <select id="sub-v" name="vendorId"><option value="">-- Custom --</option><% vendors.forEach(function (v) { %><option value="<%= v.id %>"><%= v.fullName %> (<%= pretty(v.trade) %>)</option><% }) %></select>
+      </div>
+      <div class="field"><label for="sub-name">Company / Name</label><input id="sub-name" name="companyOrName" required maxlength="140"></div>
+      <div class="field"><label for="sub-trade">Trade</label><input id="sub-trade" name="trade" required maxlength="60" placeholder="e.g. Masonry, Plumbing"></div>
+      <div class="field"><label for="sub-phone">Phone</label><input id="sub-phone" name="phone" maxlength="20"></div>
+      <div class="field"><label for="sub-amt">Agreed amount KES (optional)</label><input id="sub-amt" name="agreedAmount" type="number" step="0.01" min="0"></div>
+      <button class="btn btn-small" type="submit">Add subcontractor</button>
+    </form>
+    <% if (detail.subcontractors.length) { %>
+      <div class="table-wrap" style="margin-top:12px"><table class="table">
+        <thead><tr><th>Name</th><th>Trade</th><th>Phone</th><th>Agreed (KES)</th></tr></thead>
+        <tbody><% detail.subcontractors.forEach(function (s) { %><tr><td><%= s.companyOrName %></td><td><%= s.trade %></td><td><%= s.phone || '—' %></td><td><%= s.agreedAmount != null ? s.agreedAmount : '—' %></td></tr><% }) %></tbody>
+      </table></div>
+    <% } %>
+  </div>
+</div>
+<%- include('../partials/admin-end') %>

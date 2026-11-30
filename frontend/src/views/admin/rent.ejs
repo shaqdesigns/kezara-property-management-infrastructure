@@ -1,0 +1,97 @@
+<%- include('../partials/head') %>
+<%- include('../partials/admin-nav') %>
+<h1>Rent, paybills &amp; statements</h1>
+<% if (formError) { %><p class="notice bad" role="alert"><%= formError %></p><% } %>
+
+<h2>Property paybills &amp; management fee rules</h2>
+<div class="table-wrap"><table class="table">
+  <thead><tr><th>Property</th><th>Paybill / Till, Account Format &amp; Fee Rule</th></tr></thead>
+  <tbody>
+    <% if (!billing.length) { %><tr><td colspan="2">No properties yet.</td></tr><% } %>
+    <% billing.forEach(function (b) { %>
+      <tr>
+        <td><strong><%= b.propertyName %></strong></td>
+        <td>
+          <form method="post" action="/admin/rent/properties/<%= b.propertyId %>/billing" class="filters">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <input name="paybillOrTill" value="<%= b.paybillOrTill || '' %>" placeholder="Paybill / Till e.g. 522522" maxlength="40">
+            <input name="accountFormat" value="<%= b.accountFormat || '' %>" placeholder="Account format e.g. Unit number" maxlength="60">
+            <select name="feeType">
+              <option value="PERCENTAGE"<%- b.feeType === 'PERCENTAGE' ? ' selected' : '' %>>% of rent collected</option>
+              <option value="FLAT_PER_UNIT"<%- b.feeType === 'FLAT_PER_UNIT' ? ' selected' : '' %>>Flat KES per active unit</option>
+            </select>
+            <input name="feeValue" type="number" step="0.01" min="0" value="<%= b.feeValue %>" required>
+            <button class="btn btn-small" type="submit">Save</button>
+          </form>
+        </td>
+      </tr>
+    <% }) %>
+  </tbody>
+</table></div>
+
+<div class="two-col" style="margin-top:20px">
+  <form method="post" action="/admin/rent/charges/generate" class="form box">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <h3>Generate monthly rent charges</h3>
+    <div class="field"><label for="rc-month">Billing month (YYYY-MM)</label><input id="rc-month" name="billingMonth" required value="<%= defaultMonth %>" pattern="\d{4}-\d{2}"></div>
+    <button class="btn btn-small" type="submit">Generate charges</button>
+  </form>
+
+  <% if (billing.length) { %>
+  <form method="post" action="/admin/rent/statements" class="form box">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <h3>Generate monthly landlord statement</h3>
+    <div class="field"><label for="st-prop">Property</label>
+      <select id="st-prop" name="propertyId" required>
+        <% billing.forEach(function (b) { %><option value="<%= b.propertyId %>"><%= b.propertyName %></option><% }) %>
+      </select>
+    </div>
+    <div class="field"><label for="st-month">Billing month (YYYY-MM)</label><input id="st-month" name="billingMonth" required value="<%= defaultMonth %>" pattern="\d{4}-\d{2}"></div>
+    <button class="btn btn-small" type="submit">Generate statement &amp; fee invoice</button>
+  </form>
+  <% } %>
+</div>
+
+<h2>Monthly landlord statements</h2>
+<div class="table-wrap"><table class="table">
+  <thead><tr><th>Month</th><th>Property</th><th>Rent collected (KES)</th><th>Management fee (KES)</th><th>Maintenance (KES)</th><th>Net to landlord (KES)</th></tr></thead>
+  <tbody>
+    <% if (!statements.length) { %><tr><td colspan="6">No statements generated yet.</td></tr><% } %>
+    <% statements.forEach(function (s) { %>
+      <tr>
+        <td><%= s.billingMonth %></td>
+        <td><%= s.propertyName %></td>
+        <td><%= s.rentCollected %></td>
+        <td><%= s.managementFee %></td>
+        <td><%= s.maintenanceDeductions %></td>
+        <td><strong><%= s.netToLandlord %></strong></td>
+      </tr>
+    <% }) %>
+  </tbody>
+</table></div>
+
+<h2>Company fee invoices</h2>
+<div class="table-wrap"><table class="table">
+  <thead><tr><th>Ref</th><th>Month</th><th>Property</th><th>Amount (KES)</th><th>Status</th><th></th></tr></thead>
+  <tbody>
+    <% if (!invoices.length) { %><tr><td colspan="6">No fee invoices yet.</td></tr><% } %>
+    <% invoices.forEach(function (inv) { %>
+      <tr>
+        <td><%= inv.reference %></td>
+        <td><%= inv.billingMonth %></td>
+        <td><%= inv.propertyName %></td>
+        <td><%= inv.amount %></td>
+        <td><span class="badge <%= inv.status === 'PAID' ? 's-ACTIVE' : 's-NEW' %>"><%= pretty(inv.status) %></span></td>
+        <td>
+          <% if (inv.status === 'UNPAID') { %>
+            <form method="post" action="/admin/rent/invoices/<%= inv.id %>/paid" class="inline">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <button class="btn btn-small" type="submit">Mark paid</button>
+            </form>
+          <% } %>
+        </td>
+      </tr>
+    <% }) %>
+  </tbody>
+</table></div>
+<%- include('../partials/admin-end') %>

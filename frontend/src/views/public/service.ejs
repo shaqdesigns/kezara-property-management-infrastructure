@@ -1,0 +1,30 @@
+<%- include('../partials/head') %>
+<%- include('../partials/header') %>
+
+<section class="page-hero">
+  <div class="wrap">
+    <p class="eyebrow">Our services</p>
+    <h1><%= service.title %></h1>
+    <p class="lead"><%= service.tagline %></p>
+  </div>
+</section>
+
+<section class="wrap page two-col">
+  <div>
+    <p class="lead-sm"><%= service.intro %></p>
+    <h2>What is included</h2>
+    <ul class="ticks">
+      <% service.points.forEach(function (p) { %><li><%= p %></li><% }) %>
+    </ul>
+  </div>
+  <aside class="card side-card">
+    <h3>Start with a quote</h3>
+    <p>Tell us about the property and what you need. We will contact you to arrange a visit if one is needed.</p>
+    <p><a class="btn" href="/quote?division=<%= service.division %>">Get a quote</a></p>
+    <% if (service.division === 'FACILITIES') { %>
+      <p class="small">Already a tenant or landlord with us? <a href="/request">Report a repair</a>.</p>
+    <% } %>
+  </aside>
+</section>
+
+<%- include('../partials/footer') %>

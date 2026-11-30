@@ -1,0 +1,57 @@
+<%- include('../partials/head') %>
+<%- include('../partials/header') %>
+
+<section class="hero">
+  <div class="wrap hero-grid">
+    <div>
+      <p class="eyebrow">Property &middot; Facilities &middot; Construction</p>
+      <h1>One accountable team for your property.</h1>
+      <p class="lead">We manage it, maintain it and build it. Landlords, developers and businesses get a single point of contact and a clear record of every job.</p>
+      <div class="actions">
+        <a class="btn" href="/quote">Get a quote</a>
+        <a class="btn btn-ghost" href="/house-hunting">House hunting</a>
+        <a class="btn btn-ghost" href="/request">Report a repair</a>
+      </div>
+    </div>
+    <div class="hero-card" aria-label="How requests are handled">
+      <p class="card-title">What happens to a request</p>
+      <ol class="steps">
+        <li><strong>You tell us</strong><span>Online form, call or WhatsApp.</span></li>
+        <li><strong>We log and assign it</strong><span>You get a reference number to track.</span></li>
+        <li><strong>We fix, manage or build</strong><span>Every update is recorded.</span></li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<section class="wrap page">
+  <h2>What we do</h2>
+  <div class="cards three">
+    <% services.forEach(function (s) { %>
+      <article class="card">
+        <h3><%= s.title %></h3>
+        <p><%= s.tagline %></p>
+        <p><a class="more" href="/services/<%= s.slug %>">See the service</a></p>
+      </article>
+    <% }) %>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap page">
+    <h2>Why owners work with one provider</h2>
+    <div class="cards three">
+      <article class="card plain-card"><h3>One point of contact</h3><p>Management, repairs and building work are handled by teams that already share your property's records.</p></article>
+      <article class="card plain-card"><h3>Nothing gets lost</h3><p>Every request and quote has a reference, an owner and a status history.</p></article>
+      <article class="card plain-card"><h3>Emergencies come first</h3><p>Urgent repairs such as flooding or safety risks are flagged for immediate attention.</p></article>
+    </div>
+  </div>
+</section>
+
+<section class="wrap page center">
+  <h2>Ready to talk about your property?</h2>
+  <p class="lead">Tell us what you need. We will get back to you on the number you give.</p>
+  <p><a class="btn" href="/quote">Get a quote</a></p>
+</section>
+
+<%- include('../partials/footer') %>

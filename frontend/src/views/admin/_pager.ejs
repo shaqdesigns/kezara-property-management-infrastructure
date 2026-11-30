@@ -1,0 +1,7 @@
+<% if (data.totalPages > 1) { %>
+<nav class="pager" aria-label="Pages">
+  <% if (data.page > 0) { %><a class="btn btn-small btn-ghost" href="<%= base + qs(Object.assign({}, filters, { page: data.page - 1 })) %>">Previous</a><% } %>
+  <span>Page <%= data.page + 1 %> of <%= data.totalPages %> (<%= data.totalElements %> total)</span>
+  <% if (data.page + 1 < data.totalPages) { %><a class="btn btn-small btn-ghost" href="<%= base + qs(Object.assign({}, filters, { page: data.page + 1 })) %>">Next</a><% } %>
+</nav>
+<% } %>

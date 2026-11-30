@@ -1,0 +1,45 @@
+<%- include('../partials/head') %>
+<%- include('../partials/header') %>
+
+<section class="page-hero">
+  <div class="wrap">
+    <p class="eyebrow">Privacy</p>
+    <h1>How we handle your information</h1>
+  </div>
+</section>
+
+<section class="wrap page narrow prose">
+  <p><%= site.name %> ("we") collects and processes personal information through our website and landlord/tenant portals in line with the Kenya Data Protection Act, 2019.</p>
+
+  <h2>What we collect</h2>
+  <ul>
+    <li><strong>Enquiries &amp; repairs:</strong> your name, phone number, email address (optional), property/unit details, descriptions, and any photos or videos you upload for a repair request.</li>
+    <li><strong>Portal accounts &amp; tenancies:</strong> name, phone number, email address, unit assignment, tenancy start/end dates, and password-setup consent records.</li>
+    <li><strong>Cleaning &amp; rent records:</strong> cleaning booking schedules, M-Pesa confirmation codes, payment amounts and dates submitted for landlord confirmation, and monthly landlord statements.</li>
+    <li><strong>Construction projects:</strong> client contact details, site progress updates, and staged payment certificate records.</li>
+  </ul>
+
+  <h2>Why we collect it</h2>
+  <p>To respond to quote requests, manage tenancies, approve and schedule repairs or cleaning bookings, confirm rent payments and issue statements, and deliver construction projects. We do not sell your personal data or use it for unrelated marketing.</p>
+
+  <h2>Who can see it</h2>
+  <ul>
+    <li>Our authorised staff, and vetted technicians, cleaners, or subcontractors assigned to your job who need the property location and contact details to attend.</li>
+    <li>Your property's landlord (or their authorised representative) for tenancy, repair approval, cleaning billing, and rent confirmation on their property.</li>
+  </ul>
+
+  <h2>How long we keep it</h2>
+  <p>Portal access is deactivated when a tenancy or client agreement ends. Financial, tax, and maintenance audit records are kept only for as long as required by Kenyan law and accounting obligations, after which personal data is deleted or anonymised.</p>
+
+  <h2>Your rights</h2>
+  <p>You may ask to see the information we hold about you, to correct it, or to have it deleted, subject to legal record-keeping duties. You may also lodge a complaint with the Office of the Data Protection Commissioner (ODPC).</p>
+
+  <h2>Contact</h2>
+  <p>
+    <% if (site.email) { %>Email us at <a href="mailto:<%= site.email %>"><%= site.email %></a><% } else { %>Use the details on our <a href="/contact">contact page</a><% } %>
+    to make a privacy request.
+  </p>
+</section>
+
+<%- include('../partials/footer') %>
+<%- include('../partials/end') %>

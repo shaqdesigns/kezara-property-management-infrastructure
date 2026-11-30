@@ -1,0 +1,8 @@
+<h2>History</h2>
+<ol class="timeline">
+  <% history.forEach(function (h) { %>
+    <li><strong><%= h.fromStatus ? pretty(h.fromStatus) + ' to ' : '' %><%= pretty(h.toStatus) %></strong>
+      <span class="muted"><%= fmtDate(h.changedAt) %> by <%= h.changedBy || 'system' %></span>
+      <% if (h.note) { %><br><%= h.note %><% } %></li>
+  <% }) %>
+</ol>

@@ -1,0 +1,21 @@
+<% if (error) { %><p class="notice bad" role="alert"><%= error %></p><% } %>
+<div class="two-col">
+  <form method="post" action="/admin/<%= kind %>/<%= id %>/status" class="form box">
+    <h2>Change status</h2>
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <% if (allowed.length) { %>
+      <div class="field"><label for="status">New status</label>
+        <select id="status" name="status" required><% allowed.forEach(function (s) { %><option value="<%= s %>"><%= pretty(s) %></option><% }) %></select></div>
+      <div class="field"><label for="note">Note <span class="opt">(optional)</span></label><input id="note" name="note" type="text" maxlength="500"></div>
+      <button class="btn btn-small" type="submit">Update</button>
+    <% } else { %><p class="muted">No further status changes are possible.</p><% } %>
+  </form>
+  <form method="post" action="/admin/<%= kind %>/<%= id %>/assign" class="form box">
+    <h2>Assign</h2>
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <div class="field"><label for="userId">Assigned to</label>
+      <select id="userId" name="userId"><option value="">Unassigned</option>
+        <% staff.filter(function (u) { return u.active; }).forEach(function (u) { %><option value="<%= u.id %>"<%- assignedId === u.id ? ' selected' : '' %>><%= u.fullName %></option><% }) %></select></div>
+    <button class="btn btn-small" type="submit">Save</button>
+  </form>
+</div>

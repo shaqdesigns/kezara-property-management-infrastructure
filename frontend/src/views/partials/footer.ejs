@@ -1,0 +1,36 @@
+</main>
+<footer class="site-footer">
+  <div class="wrap footer-grid">
+    <div>
+      <p class="footer-brand"><strong><%= site.name %></strong></p>
+      <p>Property management, facilities maintenance and construction, from one accountable team.</p>
+      <% if (site.earb || site.nca) { %>
+        <p class="regs">
+          <% if (site.earb) { %>EARB registration no. <%= site.earb %><br><% } %>
+          <% if (site.nca) { %>NCA registration no. <%= site.nca %><% } %>
+        </p>
+      <% } %>
+    </div>
+    <div>
+      <p class="footer-title">Services</p>
+      <ul class="plain">
+        <% services.forEach(function (s) { %><li><a href="/services/<%= s.slug %>"><%= s.title %></a></li><% }) %>
+      </ul>
+    </div>
+    <div>
+      <p class="footer-title">Get in touch</p>
+      <ul class="plain">
+        <li><a href="/quote">Request a quote</a></li>
+        <li><a href="/request">Report a repair</a></li>
+        <li><a href="/track">Track a request</a></li>
+        <% if (site.phone) { %><li><a href="tel:<%= site.phone.replace(/[^+\d]/g, '') %>"><%= site.phone %></a></li><% } %>
+        <% if (site.email) { %><li><a href="mailto:<%= site.email %>"><%= site.email %></a></li><% } %>
+      </ul>
+    </div>
+  </div>
+  <div class="wrap legal">
+    <span>&copy; <%= new Date().getFullYear() %> <%= site.name %></span>
+    <a href="/privacy">Privacy</a>
+  </div>
+</footer>
+<%- include('end') %>

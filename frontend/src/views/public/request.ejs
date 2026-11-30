@@ -1,0 +1,102 @@
+<%- include('../partials/head') %>
+<%- include('../partials/header') %>
+<% const val = function (k) { return (form && form[k]) || ''; }; %>
+
+<section class="page-hero">
+  <div class="wrap">
+    <p class="eyebrow">Repairs and maintenance</p>
+    <h1>Report a repair</h1>
+    <p class="lead">For a gas leak, fire or immediate danger to people, call emergency services first.</p>
+  </div>
+</section>
+
+<section class="wrap page narrow">
+  <% if (formError) { %><p class="notice bad" role="alert"><%= formError %></p><% } %>
+  <% if (Object.keys(errors).length) { %><p class="notice bad" role="alert">Please correct the highlighted fields.</p><% } %>
+
+  <form method="post" action="/request" class="form" novalidate>
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <div class="hp" aria-hidden="true">
+      <label>Leave this empty <input type="text" name="website" tabindex="-1" autocomplete="off"></label>
+    </div>
+
+    <fieldset>
+      <legend>About you</legend>
+      <div class="field<%= errors.requesterName ? ' has-error' : '' %>">
+        <label for="requesterName">Full name</label>
+        <input id="requesterName" name="requesterName" type="text" maxlength="120" required autocomplete="name" value="<%= val('requesterName') %>">
+        <% if (errors.requesterName) { %><p class="err"><%= errors.requesterName %></p><% } %>
+      </div>
+      <div class="field<%= errors.phone ? ' has-error' : '' %>">
+        <label for="phone">Phone (Kenyan mobile)</label>
+        <input id="phone" name="phone" type="tel" inputmode="tel" maxlength="20" required autocomplete="tel" placeholder="0712 345 678" value="<%= val('phone') %>">
+        <% if (errors.phone) { %><p class="err"><%= errors.phone %></p><% } %>
+      </div>
+      <div class="field<%= errors.email ? ' has-error' : '' %>">
+        <label for="email">Email <span class="opt">(optional)</span></label>
+        <input id="email" name="email" type="email" maxlength="180" autocomplete="email" value="<%= val('email') %>">
+        <% if (errors.email) { %><p class="err"><%= errors.email %></p><% } %>
+      </div>
+      <div class="field<%= errors.requesterRole ? ' has-error' : '' %>">
+        <label for="requesterRole">I am the</label>
+        <select id="requesterRole" name="requesterRole" required>
+          <option value="">Choose one</option>
+          <% options.requesterRoles.forEach(function (o) { %><option value="<%= o[0] %>"<%- val('requesterRole') === o[0] ? ' selected' : '' %>><%= o[1] %></option><% }) %>
+        </select>
+        <% if (errors.requesterRole) { %><p class="err"><%= errors.requesterRole %></p><% } %>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>The property</legend>
+      <div class="field<%= errors.propertyName ? ' has-error' : '' %>">
+        <label for="propertyName">Building or estate name</label>
+        <input id="propertyName" name="propertyName" type="text" maxlength="160" required value="<%= val('propertyName') %>">
+        <% if (errors.propertyName) { %><p class="err"><%= errors.propertyName %></p><% } %>
+      </div>
+      <div class="field">
+        <label for="unitNumber">Unit / house number <span class="opt">(optional)</span></label>
+        <input id="unitNumber" name="unitNumber" type="text" maxlength="30" value="<%= val('unitNumber') %>">
+      </div>
+      <div class="field<%= errors.location ? ' has-error' : '' %>">
+        <label for="location">Location</label>
+        <input id="location" name="location" type="text" maxlength="160" required placeholder="Estate and town, e.g. Kilimani, Nairobi" value="<%= val('location') %>">
+        <% if (errors.location) { %><p class="err"><%= errors.location %></p><% } %>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>The problem</legend>
+      <div class="field<%= errors.category ? ' has-error' : '' %>">
+        <label for="category">What kind of problem?</label>
+        <select id="category" name="category" required>
+          <option value="">Choose one</option>
+          <% options.categories.forEach(function (o) { %><option value="<%= o[0] %>"<%- val('category') === o[0] ? ' selected' : '' %>><%= o[1] %></option><% }) %>
+        </select>
+        <% if (errors.category) { %><p class="err"><%= errors.category %></p><% } %>
+      </div>
+      <div class="field<%= errors.urgency ? ' has-error' : '' %>">
+        <label for="urgency">How urgent is it?</label>
+        <select id="urgency" name="urgency" required>
+          <option value="">Choose one</option>
+          <% options.urgencies.forEach(function (o) { %><option value="<%= o[0] %>"<%- val('urgency') === o[0] ? ' selected' : '' %>><%= o[1] %></option><% }) %>
+        </select>
+        <% if (errors.urgency) { %><p class="err"><%= errors.urgency %></p><% } %>
+      </div>
+      <div class="field<%= errors.description ? ' has-error' : '' %>">
+        <label for="description">Describe what is wrong</label>
+        <textarea id="description" name="description" rows="5" minlength="10" maxlength="2000" required><%= val('description') %></textarea>
+        <% if (errors.description) { %><p class="err"><%= errors.description %></p><% } %>
+      </div>
+    </fieldset>
+
+    <div class="field check<%= errors.consent ? ' has-error' : '' %>">
+      <label><input type="checkbox" name="consent"<%- val('consent') ? ' checked' : '' %>> I agree that Kezara may contact me about this request and store my details as described in the <a href="/privacy" target="_blank" rel="noopener">privacy notice</a>.</label>
+      <% if (errors.consent) { %><p class="err"><%= errors.consent %></p><% } %>
+    </div>
+
+    <button class="btn" type="submit">Submit request</button>
+  </form>
+</section>
+
+<%- include('../partials/footer') %>

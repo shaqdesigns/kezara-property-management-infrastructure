@@ -1,0 +1,26 @@
+<header class="admin-header">
+  <div class="wrap bar">
+    <a class="brand" href="/admin" aria-label="Admin home">
+      <img src="/img/logo-mark.svg" alt="" width="30" height="30">
+      <span class="brand-text"><strong>KEZARA</strong><small>Staff area</small></span>
+    </a>
+    <nav class="site-nav always-open" aria-label="Admin">
+      <a href="/admin"<%- currentPath === '/admin' || currentPath === '/admin/' ? ' aria-current="page"' : '' %>>Dashboard</a>
+      <a href="/admin/leads"<%- currentPath.indexOf('/admin/leads') === 0 ? ' aria-current="page"' : '' %>>Quote requests</a>
+      <a href="/admin/requests"<%- currentPath.indexOf('/admin/requests') === 0 ? ' aria-current="page"' : '' %>>Service requests</a>
+      <a href="/admin/properties"<%- currentPath.indexOf('/admin/properties') === 0 ? ' aria-current="page"' : '' %>>Properties</a>
+      <a href="/admin/vendors"<%- currentPath.indexOf('/admin/vendors') === 0 ? ' aria-current="page"' : '' %>>Vendors</a>
+      <a href="/admin/cleaning"<%- currentPath.indexOf('/admin/cleaning') === 0 ? ' aria-current="page"' : '' %>>Cleaning</a>
+      <a href="/admin/rent"<%- currentPath.indexOf('/admin/rent') === 0 ? ' aria-current="page"' : '' %>>Rent &amp; billing</a>
+      <a href="/admin/projects"<%- currentPath.indexOf('/admin/projects') === 0 ? ' aria-current="page"' : '' %>>Projects</a>
+      <a href="/admin/reports"<%- currentPath.indexOf('/admin/reports') === 0 ? ' aria-current="page"' : '' %>>Reports</a>
+      <% if (user.role === 'ADMIN') { %><a href="/admin/users"<%- currentPath.indexOf('/admin/users') === 0 ? ' aria-current="page"' : '' %>>Staff</a><% } %>
+      <form method="post" action="/admin/logout" class="inline">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <button class="linklike" type="submit">Sign out (<%= user.fullName %>)</button>
+      </form>
+    </nav>
+  </div>
+</header>
+<main id="main" class="wrap admin-main">
+<% if (typeof flash !== 'undefined' && flash) { %><p class="notice ok" role="status"><%= flash %></p><% } %>

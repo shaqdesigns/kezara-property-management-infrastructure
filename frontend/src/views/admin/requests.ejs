@@ -1,0 +1,30 @@
+<%- include('../partials/head') %>
+<%- include('../partials/admin-nav') %>
+<h1>Service requests</h1>
+<form method="get" action="/admin/requests" class="filters">
+  <input type="search" name="q" value="<%= filters.q %>" placeholder="Name, phone, property or reference" aria-label="Search">
+  <select name="status" aria-label="Status"><option value="">Any status</option>
+    <% ['RECEIVED','TRIAGED','ASSIGNED','IN_PROGRESS','COMPLETED','CANCELLED'].forEach(function (s) { %><option value="<%= s %>"<%- filters.status === s ? ' selected' : '' %>><%= pretty(s) %></option><% }) %></select>
+  <select name="urgency" aria-label="Urgency"><option value="">Any urgency</option>
+    <% ['EMERGENCY','HIGH','ROUTINE'].forEach(function (s) { %><option value="<%= s %>"<%- filters.urgency === s ? ' selected' : '' %>><%= pretty(s) %></option><% }) %></select>
+  <button class="btn btn-small" type="submit">Filter</button>
+</form>
+<div class="table-wrap"><table class="table">
+  <thead><tr><th>Reference</th><th>Property</th><th>Problem</th><th>Urgency</th><th>Status</th><th>Assigned</th><th>Received</th></tr></thead>
+  <tbody>
+  <% data.items.forEach(function (r) { %>
+    <tr>
+      <td><a href="/admin/requests/<%= r.id %>"><%= r.reference %></a></td>
+      <td><%= r.propertyName %><%= r.unitNumber ? ' / ' + r.unitNumber : '' %></td>
+      <td><%= pretty(r.category) %></td>
+      <td><span class="badge u-<%= r.urgency %>"><%= pretty(r.urgency) %></span></td>
+      <td><span class="badge s-<%= r.status %>"><%= pretty(r.status) %></span></td>
+      <td><%= r.assignedToName || '-' %></td><td><%= fmtDate(r.createdAt) %></td>
+    </tr>
+  <% }) %>
+  <% if (!data.items.length) { %><tr><td colspan="7">Nothing matches.</td></tr><% } %>
+  </tbody>
+</table></div>
+<% const base = '/admin/requests'; %>
+<%- include('_pager', { data: data, filters: filters, base: base }) %>
+<%- include('../partials/admin-end') %>

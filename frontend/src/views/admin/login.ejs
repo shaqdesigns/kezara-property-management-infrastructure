@@ -1,0 +1,14 @@
+<%- include('../partials/head') %>
+<main id="main" class="wrap narrow page">
+  <h1>Staff sign in</h1>
+  <% if (error) { %><p class="notice bad" role="alert"><%= error %></p><% } %>
+  <form method="post" action="/admin/login" class="form">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <div class="field"><label for="email">Email</label><input id="email" name="email" type="email" required autocomplete="username" value="<%= email %>"></div>
+    <div class="field"><label for="password">Password</label><input id="password" name="password" type="password" required autocomplete="current-password"></div>
+    <button class="btn" type="submit">Sign in</button>
+  </form>
+</main>
+<script src="/js/site.js" defer></script>
+</body>
+</html>

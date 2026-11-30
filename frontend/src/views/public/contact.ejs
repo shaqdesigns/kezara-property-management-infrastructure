@@ -1,0 +1,30 @@
+<%- include('../partials/head') %>
+<%- include('../partials/header') %>
+
+<section class="page-hero">
+  <div class="wrap">
+    <p class="eyebrow">Contact</p>
+    <h1>Talk to us</h1>
+    <p class="lead">The fastest way to reach us is the form that matches what you need.</p>
+  </div>
+</section>
+
+<section class="wrap page">
+  <div class="cards three">
+    <article class="card"><h3>Planning a project or contract?</h3><p>Tell us about the property and the work.</p><p><a class="btn" href="/quote">Get a quote</a></p></article>
+    <article class="card"><h3>Something broken?</h3><p>Log it with the details and get a reference number to track it.</p><p><a class="btn" href="/request">Report a repair</a></p></article>
+    <article class="card"><h3>Already reported something?</h3><p>Check progress with your reference and phone number.</p><p><a class="btn btn-ghost" href="/track">Track a request</a></p></article>
+  </div>
+
+  <% if (site.phone || site.email || site.address || site.whatsapp) { %>
+    <h2>Direct contact</h2>
+    <ul class="plain contact-list">
+      <% if (site.phone) { %><li><strong>Phone:</strong> <a href="tel:<%= site.phone.replace(/[^+\d]/g, '') %>"><%= site.phone %></a></li><% } %>
+      <% if (site.whatsapp) { %><li><strong>WhatsApp:</strong> <a href="https://wa.me/<%= site.whatsapp %>" rel="noopener" target="_blank">Message us</a></li><% } %>
+      <% if (site.email) { %><li><strong>Email:</strong> <a href="mailto:<%= site.email %>"><%= site.email %></a></li><% } %>
+      <% if (site.address) { %><li><strong>Office:</strong> <%= site.address %></li><% } %>
+    </ul>
+  <% } %>
+</section>
+
+<%- include('../partials/footer') %>

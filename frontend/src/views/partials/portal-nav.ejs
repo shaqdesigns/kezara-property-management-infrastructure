@@ -1,0 +1,17 @@
+<header class="admin-header">
+  <div class="wrap bar">
+    <a class="brand" href="/portal" aria-label="Portal home">
+      <img src="/img/logo-mark.svg" alt="" width="30" height="30">
+      <span class="brand-text"><strong>KEZARA</strong><small><%= pretty(user.role) %> portal</small></span>
+    </a>
+    <nav class="site-nav always-open" aria-label="Portal">
+      <a href="/">Website</a>
+      <form method="post" action="/portal/logout" class="inline">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <button class="linklike" type="submit">Sign out (<%= user.fullName %>)</button>
+      </form>
+    </nav>
+  </div>
+</header>
+<main id="main" class="wrap admin-main">
+<% if (typeof flash !== 'undefined' && flash) { %><p class="notice ok" role="status"><%= flash %></p><% } %>

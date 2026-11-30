@@ -1,0 +1,24 @@
+<%- include('../partials/head') %>
+<%- include('../partials/admin-nav') %>
+<h1>Dashboard</h1>
+<div class="stats">
+  <a class="stat" href="/admin/leads?status=NEW"><strong><%= summary.newLeads %></strong><span>New quote requests</span></a>
+  <div class="stat"><strong><%= summary.leadsLast7Days %></strong><span>Quote requests, last 7 days</span></div>
+  <a class="stat" href="/admin/requests"><strong><%= summary.openRequests %></strong><span>Open service requests</span></a>
+  <a class="stat<%= summary.emergencyOpen > 0 ? ' alert' : '' %>" href="/admin/requests?urgency=EMERGENCY"><strong><%= summary.emergencyOpen %></strong><span>Open emergencies</span></a>
+</div>
+<div class="two-col">
+  <section>
+    <h2>Quote requests by status</h2>
+    <table class="table"><tbody>
+      <% Object.keys(summary.leadsByStatus).forEach(function (k) { %><tr><td><a href="/admin/leads?status=<%= k %>"><span class="badge s-<%= k %>"><%= pretty(k) %></span></a></td><td class="num"><%= summary.leadsByStatus[k] %></td></tr><% }) %>
+    </tbody></table>
+  </section>
+  <section>
+    <h2>Service requests by status</h2>
+    <table class="table"><tbody>
+      <% Object.keys(summary.requestsByStatus).forEach(function (k) { %><tr><td><a href="/admin/requests?status=<%= k %>"><span class="badge s-<%= k %>"><%= pretty(k) %></span></a></td><td class="num"><%= summary.requestsByStatus[k] %></td></tr><% }) %>
+    </tbody></table>
+  </section>
+</div>
+<%- include('../partials/admin-end') %>

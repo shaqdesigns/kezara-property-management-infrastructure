@@ -1,0 +1,17 @@
+<%- include('../partials/head') %>
+<%- include('../partials/header') %>
+
+<section class="wrap narrow center page">
+  <p class="eyebrow">Received</p>
+  <h1><%= heading %></h1>
+  <% if (ref) { %>
+    <p class="ref-box">Your reference<br><strong><%= ref %></strong></p>
+  <% } %>
+  <p class="lead"><%= detail %></p>
+  <p class="actions center-actions">
+    <% if (showTrack) { %><a class="btn" href="/track<%= ref ? '?ref=' + encodeURIComponent(ref) : '' %>">Track this request</a><% } %>
+    <a class="btn btn-ghost" href="/">Back to home</a>
+  </p>
+</section>
+
+<%- include('../partials/footer') %>

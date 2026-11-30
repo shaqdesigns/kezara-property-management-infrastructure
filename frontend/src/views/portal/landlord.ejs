@@ -1,0 +1,264 @@
+<%- include('../partials/head') %>
+<%- include('../partials/portal-nav') %>
+<h1>Landlord portal</h1>
+<% if (inviteToken) { %>
+  <% const inviteUrl = baseUrl + '/portal/set-password?token=' + encodeURIComponent(inviteToken); %>
+  <p class="notice ok" role="status">
+    Tenant set-password link (dev preview):
+    <a href="<%= inviteUrl %>" target="_blank" rel="noopener"><%= inviteUrl %></a>
+  </p>
+<% } %>
+<% if (formError) { %><p class="notice bad" role="alert"><%= formError %></p><% } %>
+
+<h2>Your properties &amp; house hunting confirmation</h2>
+<div class="table-wrap"><table class="table">
+  <thead><tr><th>Property</th><th>Address</th><th>County</th><th>Media</th><th>House Hunting Status</th></tr></thead>
+  <tbody>
+    <% if (!properties.length) { %><tr><td colspan="5">No properties assigned yet.</td></tr><% } %>
+    <% properties.forEach(function (p) { %>
+      <% const pMedia = (typeof mediaByProperty !== 'undefined' && mediaByProperty[p.id]) ? mediaByProperty[p.id] : []; %>
+      <tr>
+        <td><strong><%= p.name %></strong><br><small class="muted"><%= pretty(p.segment) %></small></td>
+        <td><%= p.address %></td>
+        <td><%= p.county %></td>
+        <td>
+          <% if (!pMedia.length) { %>
+            <small class="muted">No photos/videos yet</small>
+          <% } else { %>
+            <% pMedia.forEach(function (m) { %>
+              <a href="/portal/landlord/properties/<%= p.id %>/media/<%= m.id %>" target="_blank" rel="noopener"><small><%= m.mediaType %>: <%= m.caption || m.fileName %></small></a><br>
+            <% }) %>
+          <% } %>
+        </td>
+        <td>
+          <span class="badge <%= p.listingConfirmed ? 's-ACTIVE' : 's-NEW' %>"><%= p.listingConfirmed ? 'Confirmed' : 'Pending confirmation' %></span>
+          <form method="post" action="/portal/landlord/properties/<%= p.id %>/confirm-listing" class="inline">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <input type="hidden" name="confirmed" value="<%= p.listingConfirmed ? 'false' : 'true' %>">
+            <button class="btn btn-small <%= p.listingConfirmed ? 'btn-ghost' : '' %>" type="submit">
+              <%= p.listingConfirmed ? 'Hide listing' : 'Confirm my property' %>
+            </button>
+          </form>
+        </td>
+      </tr>
+    <% }) %>
+  </tbody>
+</table></div>
+
+<h2>Units</h2>
+<div class="table-wrap"><table class="table">
+  <thead><tr><th>Property</th><th>Unit</th><th>Type</th><th>Rent (KES)</th><th>Tenant</th></tr></thead>
+  <tbody>
+    <% if (!units.length) { %><tr><td colspan="5">No units yet.</td></tr><% } %>
+    <% units.forEach(function (u) { %>
+      <tr><td><%= u.propertyName %></td><td><%= u.unitNumber %></td><td><%= u.unitType || '—' %></td><td><%= u.monthlyRent != null ? u.monthlyRent : '—' %></td><td><%= u.activeTenantName || 'Vacant' %></td></tr>
+    <% }) %>
+  </tbody>
+</table></div>
+
+<h2>Tenants</h2>
+<div class="table-wrap"><table class="table">
+  <thead><tr><th>Property</th><th>Unit</th><th>Tenant</th><th>Phone</th><th>Start</th><th>Status</th><th>Password</th><th>Actions</th></tr></thead>
+  <tbody>
+    <% if (!tenants.length) { %><tr><td colspan="8">No tenants yet.</td></tr><% } %>
+    <% tenants.forEach(function (t) { %>
+      <tr>
+        <td><%= t.propertyName %></td>
+        <td><%= t.unitNumber %></td>
+        <td><%= t.tenantName %></td>
+        <td><%= t.tenantPhone || '—' %></td>
+        <td><%= t.startDate %></td>
+        <td><%= pretty(t.status) %></td>
+        <td><%= t.passwordSet ? 'Set' : 'Pending invite' %></td>
+        <td>
+          <% if (t.status === 'ACTIVE') { %>
+            <form method="post" action="/portal/landlord/tenants/<%= t.id %>/resend-invite" class="inline">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <button class="btn btn-small" type="submit">Resend link</button>
+            </form>
+            <form method="post" action="/portal/landlord/tenancies/<%= t.id %>/end" class="inline">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <button class="btn btn-small" type="submit">End tenancy</button>
+            </form>
+          <% } %>
+        </td>
+      </tr>
+    <% }) %>
+  </tbody>
+</table></div>
+
+<% const vacant = units.filter(function (u) { return !u.activeTenancyId; }); %>
+<% if (vacant.length) { %>
+<h2>Add a tenant</h2>
+<form method="post" action="/portal/landlord/tenants" class="form box">
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <div class="field"><label for="lt-unit">Vacant unit</label>
+    <select id="lt-unit" name="unitId" required>
+      <% vacant.forEach(function (u) { %><option value="<%= u.id %>"><%= u.propertyName %> &mdash; <%= u.unitNumber %></option><% }) %>
+    </select>
+  </div>
+  <div class="field"><label for="lt-name">Tenant full name</label><input id="lt-name" name="fullName" required maxlength="120"></div>
+  <div class="field"><label for="lt-email">Email (optional if SMS/WhatsApp)</label><input id="lt-email" name="email" type="email" maxlength="180"></div>
+  <div class="field"><label for="lt-phone">Phone</label><input id="lt-phone" name="phone" required placeholder="0712345678"></div>
+  <div class="field"><label for="lt-start">Tenancy start date</label><input id="lt-start" name="startDate" type="date" required></div>
+  <button class="btn" type="submit">Create tenant &amp; send link</button>
+</form>
+<% } %>
+
+<h2>Maintenance requests on your properties</h2>
+<% const pendingApprovals = requests.filter(function (r) { return r.status === 'PENDING_LANDLORD' || r.status === 'QUOTED'; }); %>
+<% if (pendingApprovals.length) { %>
+  <div class="box" style="margin-bottom:20px">
+    <h3>Approval inbox (<%= pendingApprovals.length %> awaiting your decision)</h3>
+    <% pendingApprovals.forEach(function (r) { %>
+      <div style="border-bottom:1px solid var(--line);padding:12px 0">
+        <p><strong><%= r.reference %></strong> &mdash; <%= r.propertyName %> (<%= r.unitNumber || '—' %>) &middot; <%= pretty(r.category) %><%= r.subType ? ' (' + r.subType + ')' : '' %> &middot; <span class="badge s-<%= r.status %>"><%= pretty(r.status) %></span><% if (r.quotedAmount != null) { %> &middot; <strong>Quote: KES <%= r.quotedAmount %></strong><% } %></p>
+        <p class="muted"><%= r.description %></p>
+        <div class="two-col">
+          <form method="post" action="/portal/landlord/requests/<%= r.id %>/approve" class="form inline">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <div class="filters">
+              <input name="approvalLimit" type="number" step="0.01" min="0" placeholder="Max KES (optional)">
+              <select name="costBearer">
+                <option value="LANDLORD">Landlord cost</option>
+                <option value="TENANT">Tenant cost</option>
+              </select>
+              <button class="btn btn-small" type="submit">Approve</button>
+            </div>
+          </form>
+          <form method="post" action="/portal/landlord/requests/<%= r.id %>/decline" class="form inline">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <div class="filters">
+              <input name="reason" required maxlength="500" placeholder="Reason to decline">
+              <button class="btn btn-small btn-ghost" type="submit">Decline</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    <% }) %>
+  </div>
+<% } %>
+
+<div class="table-wrap"><table class="table">
+  <thead><tr><th>Ref</th><th>Unit</th><th>Category</th><th>Urgency</th><th>Status</th><th>Quote / Schedule</th><th>Submitted</th></tr></thead>
+  <tbody>
+    <% if (!requests.length) { %><tr><td colspan="7">No requests yet.</td></tr><% } %>
+    <% requests.forEach(function (r) { %>
+      <tr>
+        <td><%= r.reference %></td>
+        <td><%= r.propertyName %> (<%= r.unitNumber || '—' %>)</td>
+        <td><%= pretty(r.category) %><%= r.subType ? ' (' + r.subType + ')' : '' %></td>
+        <td><span class="badge u-<%= r.urgency %>"><%= pretty(r.urgency) %></span></td>
+        <td><span class="badge s-<%= r.status %>"><%= pretty(r.status) %></span></td>
+        <td>
+          <% if (r.quotedAmount != null) { %>KES <%= r.quotedAmount %><% } %>
+          <% if (r.scheduledAt) { %><br><small><%= fmtDate(r.scheduledAt) %><% if (r.vendorName) { %> &middot; <%= r.vendorName %><% } %></small><% } %>
+          <% if (r.declineReason) { %><br><small><%= r.declineReason %></small><% } %>
+        </td>
+        <td><%= fmtDate(r.createdAt) %></td>
+      </tr>
+    <% }) %>
+  </tbody>
+</table></div>
+
+<% if (typeof rules !== 'undefined' && rules.length) { %>
+<h2>Approval rules</h2>
+<div class="two-col">
+  <% rules.forEach(function (rule) { %>
+    <form method="post" action="/portal/landlord/properties/<%= rule.propertyId %>/rules" class="form box">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <h3><%= rule.propertyName %></h3>
+      <div class="field"><label for="ar-<%= rule.propertyId %>">Auto-approve repairs up to (KES, blank = manual)</label>
+        <input id="ar-<%= rule.propertyId %>" name="autoApproveLimit" type="number" step="0.01" min="0" value="<%= rule.autoApproveLimit != null ? rule.autoApproveLimit : '' %>">
+      </div>
+      <div class="field"><label for="cpay-<%= rule.propertyId %>">Cleaning bookings paid by</label>
+        <select id="cpay-<%= rule.propertyId %>" name="cleaningPayer">
+          <option value="TENANT"<%- rule.cleaningPayer !== 'LANDLORD' ? ' selected' : '' %>>Tenant (M-Pesa)</option>
+          <option value="LANDLORD"<%- rule.cleaningPayer === 'LANDLORD' ? ' selected' : '' %>>Landlord statement</option>
+        </select>
+      </div>
+      <div class="field"><label><input type="checkbox" name="emergencyPreapproved"<%- rule.emergencyPreapproved ? ' checked' : '' %>> Pre-approve emergencies for immediate dispatch</label></div>
+      <button class="btn btn-small" type="submit">Save rule</button>
+    </form>
+  <% }) %>
+</div>
+<% } %>
+
+<h2>Rent payment confirmations</h2>
+<div class="table-wrap"><table class="table">
+  <thead><tr><th>Property / Unit</th><th>Tenant</th><th>M-Pesa Code</th><th>Amount (KES)</th><th>Paid Date</th><th>Status</th><th>Action</th></tr></thead>
+  <tbody>
+    <% if (typeof payments === 'undefined' || !payments.length) { %><tr><td colspan="7">No rent payment submissions yet.</td></tr><% } else { %>
+      <% payments.forEach(function (pay) { %>
+        <tr>
+          <td><%= pay.propertyName %> (<%= pay.unitNumber %>)</td>
+          <td><%= pay.tenantName %></td>
+          <td><strong><%= pay.mpesaCode %></strong></td>
+          <td><%= pay.amount %></td>
+          <td><%= pay.paidDate %></td>
+          <td><span class="badge s-<%= pay.status === 'CONFIRMED' ? 'ACTIVE' : (pay.status === 'REJECTED' ? 'ENDED' : 'NEW') %>"><%= pretty(pay.status) %></span><% if (pay.rejectionReason) { %><br><small><%= pay.rejectionReason %></small><% } %></td>
+          <td>
+            <% if (pay.status === 'SUBMITTED') { %>
+              <form method="post" action="/portal/landlord/payments/<%= pay.id %>/confirm" class="inline">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <button class="btn btn-small" type="submit">Confirm</button>
+              </form>
+              <form method="post" action="/portal/landlord/payments/<%= pay.id %>/reject" class="inline">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <input name="reason" required placeholder="Reason" maxlength="300">
+                <button class="btn btn-small btn-ghost" type="submit">Reject</button>
+              </form>
+            <% } %>
+          </td>
+        </tr>
+      <% }) %>
+    <% } %>
+  </tbody>
+</table></div>
+
+<h2>Monthly statements</h2>
+<div class="table-wrap"><table class="table">
+  <thead><tr><th>Month</th><th>Property</th><th>Rent collected (KES)</th><th>Management fee (KES)</th><th>Maintenance (KES)</th><th>Net to landlord (KES)</th></tr></thead>
+  <tbody>
+    <% if (typeof statements === 'undefined' || !statements.length) { %><tr><td colspan="6">No monthly statements yet.</td></tr><% } else { %>
+      <% statements.forEach(function (s) { %>
+        <tr>
+          <td><%= s.billingMonth %></td>
+          <td><%= s.propertyName %></td>
+          <td><%= s.rentCollected %></td>
+          <td><%= s.managementFee %></td>
+          <td><%= s.maintenanceDeductions %></td>
+          <td><strong><%= s.netToLandlord %></strong></td>
+        </tr>
+      <% }) %>
+    <% } %>
+  </tbody>
+</table></div>
+
+<% if (typeof projects !== 'undefined' && projects.length) { %>
+<h2>Construction projects</h2>
+<div class="table-wrap"><table class="table">
+  <thead><tr><th>Ref</th><th>Project</th><th>Location</th><th>Contract (KES)</th><th>Status</th><th></th></tr></thead>
+  <tbody>
+    <% projects.forEach(function (pr) { %>
+      <tr>
+        <td><%= pr.reference %></td>
+        <td><a href="/portal/landlord/projects/<%= pr.id %>"><%= pr.name %></a></td>
+        <td><%= pr.location %></td>
+        <td><%= pr.contractValue %></td>
+        <td><span class="badge s-<%= pr.status === 'ACTIVE' ? 'ACTIVE' : (pr.status === 'COMPLETED' ? 'COMPLETED' : 'NEW') %>"><%= pretty(pr.status) %></span></td>
+        <td><a href="/portal/landlord/projects/<%= pr.id %>">View progress &amp; invoices</a></td>
+      </tr>
+    <% }) %>
+  </tbody>
+</table></div>
+<% } %>
+
+<h2>Change password</h2>
+<form method="post" action="/portal/change-password" class="form box">
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <div class="field"><label for="cp-cur">Current password</label><input id="cp-cur" name="currentPassword" type="password" required></div>
+  <div class="field"><label for="cp-new">New password (10 to 72 characters)</label><input id="cp-new" name="newPassword" type="password" required minlength="10" maxlength="72"></div>
+  <button class="btn" type="submit">Update password</button>
+</form>
+<%- include('../partials/admin-end') %>

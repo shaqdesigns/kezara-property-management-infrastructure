@@ -1,0 +1,85 @@
+<%- include('../partials/head') %>
+<%- include('../partials/admin-nav') %>
+<h1>Cleaning service &amp; bookings</h1>
+<% if (formError) { %><p class="notice bad" role="alert"><%= formError %></p><% } %>
+
+<h2>Bookings</h2>
+<div class="table-wrap"><table class="table">
+  <thead><tr><th>Ref</th><th>Property / Unit</th><th>Package</th><th>Date &amp; Slot</th><th>Recurrence</th><th>Price (KES)</th><th>Payer</th><th>Status</th><th>Update</th></tr></thead>
+  <tbody>
+    <% if (!bookings.length) { %><tr><td colspan="9">No cleaning bookings yet.</td></tr><% } %>
+    <% bookings.forEach(function (b) { %>
+      <tr>
+        <td><%= b.reference %></td>
+        <td><%= b.propertyName %> (<%= b.unitNumber %>)<br><small><%= b.bookedByName %></small></td>
+        <td><%= b.serviceName %></td>
+        <td><%= b.scheduledDate %> &middot; <%= pretty(b.timeSlot) %></td>
+        <td><%= pretty(b.recurrence) %></td>
+        <td><%= b.quotedPrice %><% if (b.paymentRef) { %><br><small>Ref: <%= b.paymentRef %></small><% } %></td>
+        <td><%= pretty(b.payer) %></td>
+        <td><span class="badge s-<%= b.status %>"><%= pretty(b.status) %></span><% if (b.cleanerName) { %><br><small><%= b.cleanerName %></small><% } %></td>
+        <td>
+          <% if (!['COMPLETED','CANCELLED'].includes(b.status)) { %>
+          <form method="post" action="/admin/cleaning/bookings/<%= b.id %>/status" class="filters">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <select name="cleanerId">
+              <option value="">-- Cleaner --</option>
+              <% allVendors.forEach(function (v) { %><option value="<%= v.id %>"<%- b.cleanerId === v.id ? ' selected' : '' %>><%= v.fullName %></option><% }) %>
+            </select>
+            <select name="status">
+              <option value="CONFIRMED"<%- b.status === 'CONFIRMED' ? ' selected' : '' %>>Confirm</option>
+              <option value="IN_PROGRESS"<%- b.status === 'IN_PROGRESS' ? ' selected' : '' %>>In progress</option>
+              <option value="COMPLETED">Complete</option>
+              <option value="CANCELLED">Cancel</option>
+            </select>
+            <button class="btn btn-small" type="submit">Save</button>
+          </form>
+          <% } %>
+        </td>
+      </tr>
+    <% }) %>
+  </tbody>
+</table></div>
+
+<h2>Service catalog (edit prices or add new types)</h2>
+<div class="table-wrap"><table class="table">
+  <thead><tr><th>Code</th><th>Package &amp; Pricing</th><th>Status</th><th></th></tr></thead>
+  <tbody>
+    <% catalog.forEach(function (s) { %>
+      <tr>
+        <td><strong><%= s.code %></strong></td>
+        <td>
+          <form method="post" action="/admin/cleaning/catalog/<%= s.id %>/edit" class="filters">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <input name="name" value="<%= s.name %>" required maxlength="120" placeholder="Name">
+            <input name="description" value="<%= s.description || '' %>" maxlength="500" placeholder="Description">
+            <input name="basePrice" type="number" step="0.01" min="0" value="<%= s.basePrice %>" required title="Base KES">
+            <input name="pricePerBedroom" type="number" step="0.01" min="0" value="<%= s.pricePerBedroom %>" required title="Per BR KES">
+            <input name="durationMinutes" type="number" min="15" value="<%= s.durationMinutes %>" required title="Minutes">
+            <button class="btn btn-small" type="submit">Save price</button>
+          </form>
+        </td>
+        <td><span class="badge <%= s.active ? 's-ACTIVE' : 's-ENDED' %>"><%= s.active ? 'Active' : 'Inactive' %></span></td>
+        <td>
+          <form method="post" action="/admin/cleaning/catalog/<%= s.id %>/toggle" class="inline">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <button class="btn btn-small btn-ghost" type="submit"><%= s.active ? 'Disable' : 'Enable' %></button>
+          </form>
+        </td>
+      </tr>
+    <% }) %>
+  </tbody>
+</table></div>
+
+<h2>Add cleaning package</h2>
+<form method="post" action="/admin/cleaning/catalog" class="form box">
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <div class="field"><label for="sc-code">Code</label><input id="sc-code" name="code" required maxlength="40" placeholder="e.g. POST_RENOVATION"></div>
+  <div class="field"><label for="sc-name">Package name</label><input id="sc-name" name="name" required maxlength="120"></div>
+  <div class="field"><label for="sc-desc">Description</label><input id="sc-desc" name="description" maxlength="500"></div>
+  <div class="field"><label for="sc-base">Base price (KES)</label><input id="sc-base" name="basePrice" type="number" step="0.01" min="0" required></div>
+  <div class="field"><label for="sc-bed">Price per bedroom (KES)</label><input id="sc-bed" name="pricePerBedroom" type="number" step="0.01" min="0" value="0" required></div>
+  <div class="field"><label for="sc-dur">Duration (minutes)</label><input id="sc-dur" name="durationMinutes" type="number" min="15" value="120" required></div>
+  <button class="btn" type="submit">Add package</button>
+</form>
+<%- include('../partials/admin-end') %>

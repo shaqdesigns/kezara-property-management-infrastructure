@@ -1,0 +1,43 @@
+<%- include('../partials/head') %>
+<%- include('../partials/admin-nav') %>
+<h1>Vendors &amp; technicians</h1>
+<% if (formError) { %><p class="notice bad" role="alert"><%= formError %></p><% } %>
+<div class="table-wrap"><table class="table">
+  <thead><tr><th>Name</th><th>Company</th><th>Trade</th><th>Phone</th><th>Email</th><th>Status</th><th></th></tr></thead>
+  <tbody>
+    <% if (!vendors.length) { %><tr><td colspan="7">No vendors added yet.</td></tr><% } %>
+    <% vendors.forEach(function (v) { %>
+      <tr>
+        <td><%= v.fullName %></td>
+        <td><%= v.companyName || '—' %></td>
+        <td><%= pretty(v.trade) %></td>
+        <td><%= v.phone %></td>
+        <td><%= v.email || '—' %></td>
+        <td><span class="badge <%= v.active ? 's-ACTIVE' : 's-ENDED' %>"><%= v.active ? 'Active' : 'Inactive' %></span></td>
+        <td>
+          <form method="post" action="/admin/vendors/<%= v.id %>/toggle" class="inline">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <button class="btn btn-small" type="submit"><%= v.active ? 'Deactivate' : 'Activate' %></button>
+          </form>
+        </td>
+      </tr>
+    <% }) %>
+  </tbody>
+</table></div>
+
+<h2>Add vendor / technician</h2>
+<form method="post" action="/admin/vendors" class="form box">
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <div class="field"><label for="v-name">Full name</label><input id="v-name" name="fullName" required maxlength="120"></div>
+  <div class="field"><label for="v-comp">Company (optional)</label><input id="v-comp" name="companyName" maxlength="160"></div>
+  <div class="field"><label for="v-trade">Trade</label>
+    <select id="v-trade" name="trade" required>
+      <% trades.forEach(function (t) { %><option value="<%= t %>"><%= pretty(t) %></option><% }) %>
+    </select>
+  </div>
+  <div class="field"><label for="v-phone">Phone</label><input id="v-phone" name="phone" required placeholder="0712345678"></div>
+  <div class="field"><label for="v-email">Email (optional)</label><input id="v-email" name="email" type="email" maxlength="180"></div>
+  <div class="field"><label for="v-notes">Notes (optional)</label><input id="v-notes" name="notes" maxlength="500"></div>
+  <button class="btn" type="submit">Add vendor</button>
+</form>
+<%- include('../partials/admin-end') %>

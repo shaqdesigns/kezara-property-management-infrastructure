@@ -1,0 +1,30 @@
+<%- include('../partials/head') %>
+<%- include('../partials/admin-nav') %>
+<% const l = detail.lead; %>
+<p><a href="/admin/leads">&larr; All quote requests</a></p>
+<h1><%= l.reference %> <span class="badge s-<%= l.status %>"><%= pretty(l.status) %></span></h1>
+<dl class="facts">
+  <dt>Name</dt><dd><%= l.fullName %> (<%= pretty(l.clientType) %>)</dd>
+  <dt>Phone</dt><dd><a href="tel:<%= l.phone %>"><%= l.phone %></a></dd>
+  <dt>Email</dt><dd><%= l.email || '-' %></dd>
+  <dt>Division</dt><dd><%= pretty(l.division) %><%= l.serviceType ? ' / ' + l.serviceType : '' %></dd>
+  <dt>Property</dt><dd><%= l.propertyType ? pretty(l.propertyType) + ', ' : '' %><%= l.location %></dd>
+  <dt>Budget</dt><dd><%= l.budgetRange ? pretty(l.budgetRange) : '-' %></dd>
+  <dt>Message</dt><dd class="pre"><%= l.message || '-' %></dd>
+  <dt>Received</dt><dd><%= fmtDate(l.createdAt) %></dd>
+  <dt>Assigned to</dt><dd><%= l.assignedToName || '-' %></dd>
+</dl>
+<%- include('_actions', { kind: 'leads', id: l.id, allowed: detail.allowedNextStatuses, staff: staff, assignedId: l.assignedToId, error: error }) %>
+<% if (l.status === 'WON') { %>
+  <form method="post" action="/admin/leads/<%= l.id %>/convert-project" class="form box" style="margin-top:16px">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <h3>Convert WON quote to construction project</h3>
+    <div class="two-col">
+      <div class="field"><label for="cp-name">Project name</label><input id="cp-name" name="projectName" value="<%= l.fullName %> - <%= l.location %>" required maxlength="160"></div>
+      <div class="field"><label for="cp-val">Contract value (KES)</label><input id="cp-val" name="contractValue" type="number" step="0.01" min="0" required value="0"></div>
+    </div>
+    <button class="btn btn-small" type="submit">Create construction project</button>
+  </form>
+<% } %>
+<%- include('_history', { history: detail.history }) %>
+<%- include('../partials/admin-end') %>

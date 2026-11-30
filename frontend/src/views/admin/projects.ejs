@@ -1,0 +1,59 @@
+<%- include('../partials/head') %>
+<%- include('../partials/admin-nav') %>
+<h1>Construction projects</h1>
+<% if (formError) { %><p class="notice bad" role="alert"><%= formError %></p><% } %>
+
+<div class="table-wrap"><table class="table">
+  <thead><tr><th>Ref</th><th>Project</th><th>Client</th><th>Location</th><th>Contract (KES)</th><th>Status</th><th></th></tr></thead>
+  <tbody>
+    <% if (!projects.length) { %><tr><td colspan="7">No construction projects yet. Convert a WON lead or create one below.</td></tr><% } %>
+    <% projects.forEach(function (p) { %>
+      <tr>
+        <td><%= p.reference %></td>
+        <td><a href="/admin/projects/<%= p.id %>"><%= p.name %></a></td>
+        <td><%= p.clientName %></td>
+        <td><%= p.location %></td>
+        <td><%= p.contractValue %></td>
+        <td><span class="badge s-<%= p.status === 'ACTIVE' ? 'ACTIVE' : (p.status === 'COMPLETED' ? 'COMPLETED' : 'NEW') %>"><%= pretty(p.status) %></span></td>
+        <td><a href="/admin/projects/<%= p.id %>">Open workspace</a></td>
+      </tr>
+    <% }) %>
+  </tbody>
+</table></div>
+
+<h2>New construction project</h2>
+<% if (clients.length) { %>
+<form method="post" action="/admin/projects" class="form box">
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <div class="two-col">
+    <div class="field"><label for="pr-client">Client</label>
+      <select id="pr-client" name="clientId" required>
+        <% clients.forEach(function (c) { %><option value="<%= c.id %>"><%= c.fullName %></option><% }) %>
+      </select>
+    </div>
+    <div class="field"><label for="pr-mgr">Site manager (optional)</label>
+      <select id="pr-mgr" name="siteManagerId">
+        <option value="">-- Unassigned --</option>
+        <% staff.forEach(function (u) { %><option value="<%= u.id %>"><%= u.fullName %></option><% }) %>
+      </select>
+    </div>
+  </div>
+  <div class="two-col">
+    <div class="field"><label for="pr-name">Project name</label><input id="pr-name" name="name" required maxlength="160"></div>
+    <div class="field"><label for="pr-loc">Location</label><input id="pr-loc" name="location" required maxlength="160"></div>
+  </div>
+  <div class="two-col">
+    <div class="field"><label for="pr-val">Contract value (KES)</label><input id="pr-val" name="contractValue" type="number" step="0.01" min="0" required></div>
+    <div class="field"><label for="pr-cont">Contingency (%)</label><input id="pr-cont" name="contingencyPct" type="number" step="0.01" min="0" value="10"></div>
+  </div>
+  <div class="two-col">
+    <div class="field"><label for="pr-start">Start date</label><input id="pr-start" name="startDate" type="date"></div>
+    <div class="field"><label for="pr-end">Target end date</label><input id="pr-end" name="targetEndDate" type="date"></div>
+  </div>
+  <div class="field"><label for="pr-desc">Scope / description</label><textarea id="pr-desc" name="description" rows="3" maxlength="2000"></textarea></div>
+  <button class="btn" type="submit">Create project</button>
+</form>
+<% } else { %>
+  <p>Add an active client under <a href="/admin/properties">Properties &amp; owners</a> first.</p>
+<% } %>
+<%- include('../partials/admin-end') %>
