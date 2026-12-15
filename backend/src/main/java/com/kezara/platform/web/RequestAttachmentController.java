@@ -25,6 +25,26 @@ import java.util.List;
 @SecurityRequirement(name = "bearerAuth")
 public class RequestAttachmentController {
 
+    /**
+     * Upload multiple photo/video attachments for a service request. Minimum 5 files are required.
+     */
+    @PostMapping(value = "/batch", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @ResponseStatus(HttpStatus.CREATED)
+    @Operation(summary = "Upload multiple photos or videos (minimum 5) for a service request")
+    public List<AttachmentView> uploadMultiple(
+            @PathVariable Long requestId,
+            @RequestParam(defaultValue = "REPORT") AttachmentStage stage,
+            @RequestParam("files") MultipartFile[] files,
+            @AuthenticationPrincipal AuthUser actor) {
+        if (files == null || files.length < 5) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "At least 5 image/video files must be uploaded");
+        }
+        // Upload each file using the existing service method and collect results
+        return java.util.Arrays.stream(files)
+                .map(file -> attachments.upload(requestId, stage, file, actor))
+                .toList();
+    }
+
     private final AttachmentService attachments;
 
     public RequestAttachmentController(AttachmentService attachments) {
@@ -37,7 +57,7 @@ public class RequestAttachmentController {
         return attachments.list(requestId, actor);
     }
 
-    @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PostMapping(value = {"", "/single"}, consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "Upload a photo or video attachment")
     public AttachmentView upload(@PathVariable Long requestId,

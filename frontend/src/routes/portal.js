@@ -150,6 +150,7 @@ router.use(async (req, res, next) => {
   }
 });
 
+
 router.get('/', (req, res) => {
   if (req.user.role === 'LANDLORD') return res.redirect('/portal/landlord');
   if (req.user.role === 'TENANT') return res.redirect('/portal/tenant');
@@ -174,13 +175,14 @@ router.post('/change-password', async (req, res, next) => {
 
 // ---------------------------------------------------------------- landlord portal
 async function loadLandlordData(token) {
-  const [properties, tenants, requests, payments, statements, projects] = await Promise.all([
+  const [properties, tenants, requests, payments, statements, projects, rentCollection] = await Promise.all([
     api.landlordProperties(token),
     api.landlordTenants(token),
     api.landlordRequests(token),
     api.landlordPayments(token).catch(() => []),
     api.landlordStatements(token).catch(() => []),
     api.landlordProjects(token).catch(() => []),
+    api.landlordGetRentCollection(token).catch(() => ({ paybillOrTill: null, accountFormat: null })),
   ]);
   const [unitLists, rules, mediaLists] = await Promise.all([
     Promise.all(properties.map((p) => api.landlordUnits(token, p.id))),
@@ -190,7 +192,7 @@ async function loadLandlordData(token) {
   const units = unitLists.flat();
   const mediaByProperty = {};
   properties.forEach((p, idx) => { mediaByProperty[p.id] = mediaLists[idx] || []; });
-  return { properties, units, tenants, requests, payments, statements, projects, mediaByProperty, rules: rules.filter(Boolean) };
+  return { properties, units, tenants, requests, payments, statements, projects, rentCollection, mediaByProperty, rules: rules.filter(Boolean) };
 }
 
 router.get('/landlord', async (req, res, next) => {
@@ -207,6 +209,7 @@ router.get('/landlord', async (req, res, next) => {
     next(err);
   }
 });
+
 
 router.post('/landlord/tenants', async (req, res, next) => {
   if (req.user.role !== 'LANDLORD') return res.status(403).render('error', { title: 'Forbidden', code: 403, message: 'Landlords only.' });
@@ -244,6 +247,7 @@ router.post('/landlord/tenants/:tenancyId/resend-invite', async (req, res, next)
   }
 });
 
+
 router.post('/landlord/tenancies/:tenancyId/end', async (req, res, next) => {
   if (req.user.role !== 'LANDLORD') return res.status(403).render('error', { title: 'Forbidden', code: 403, message: 'Landlords only.' });
   if (!isId(req.params.tenancyId)) return res.redirect('/portal/landlord');
@@ -254,6 +258,7 @@ router.post('/landlord/tenancies/:tenancyId/end', async (req, res, next) => {
     next(err);
   }
 });
+
 
 router.post('/landlord/requests/:id/approve', async (req, res, next) => {
   if (req.user.role !== 'LANDLORD') return res.status(403).render('error', { title: 'Forbidden', code: 403, message: 'Landlords only.' });
@@ -361,6 +366,28 @@ router.post('/landlord/properties/:propertyId/confirm-listing', async (req, res,
   }
 });
 
+router.post('/landlord/rent-collection', async (req, res, next) => {
+  if (req.user.role !== 'LANDLORD') return res.status(403).render('error', { title: 'Forbidden', code: 403, message: 'Landlords only.' });
+  try {
+    await api.landlordSaveRentCollection(req.token, {
+      rentCollectionMethod: String(req.body.rentCollectionMethod || '').trim() || null,
+      paybillOrTill: String(req.body.paybillOrTill || '').trim(),
+      accountFormat: String(req.body.accountFormat || '').trim() || null,
+    });
+    res.redirect(303, '/portal/landlord?msg=saved');
+  } catch (err) {
+    if (err instanceof ApiError && [400, 404].includes(err.status)) {
+      const detail = err.fieldErrors
+        ? Object.entries(err.fieldErrors).map(([k, v]) => `${k}: ${v}`).join(', ')
+        : '';
+      const msg = detail ? `${err.message} (${detail})` : err.message;
+      return res.redirect(303, `/portal/landlord?err=${encodeURIComponent(msg)}`);
+    }
+    next(err);
+  }
+});
+
+
 router.get('/landlord/properties/:propertyId/media/:mediaId', async (req, res, next) => {
   if (req.user.role !== 'LANDLORD') return res.status(403).end();
   if (!isId(req.params.propertyId) || !isId(req.params.mediaId)) return res.status(404).end();
@@ -370,6 +397,7 @@ router.get('/landlord/properties/:propertyId/media/:mediaId', async (req, res, n
     next(err);
   }
 });
+
 
 // ---------------------------------------------------------------- tenant portal
 router.get('/tenant', async (req, res, next) => {
@@ -397,6 +425,7 @@ router.get('/tenant', async (req, res, next) => {
     next(err);
   }
 });
+
 
 router.post('/tenant/rent/payments', async (req, res, next) => {
   if (req.user.role !== 'TENANT') return res.status(403).render('error', { title: 'Forbidden', code: 403, message: 'Tenants only.' });

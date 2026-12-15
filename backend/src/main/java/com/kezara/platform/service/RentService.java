@@ -164,7 +164,9 @@ public class RentService {
 
         BigDecimal rent = lease != null ? lease.getMonthlyRent() : u.getMonthlyRent();
         int dueDay = lease != null ? lease.getDueDay() : 5;
-        return new TenantRentSummary(p.getPaybillOrTill(), p.getAccountFormat(), u.getUnitNumber(),
+        String paybill = p.getPaybillOrTill() != null ? p.getPaybillOrTill() : p.getClient().getPaybillOrTill();
+        String accountFormat = p.getAccountFormat() != null ? p.getAccountFormat() : p.getClient().getAccountFormat();
+        return new TenantRentSummary(paybill, accountFormat, u.getUnitNumber(),
                 p.getName(), rent, dueDay, chargeViews, subViews);
     }
 

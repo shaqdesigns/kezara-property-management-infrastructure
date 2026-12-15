@@ -204,10 +204,10 @@ router.get('/requests', async (req, res, next) => {
 });
 
 async function renderRequest(req, res, id, error) {
-  const [detail, staff, vendors] = await Promise.all([
-    api.request(req.token, id),
+  const detail = await api.request(req.token, id);
+  const [staff, vendors] = await Promise.all([
     api.users(req.token),
-    api.vendors(req.token, true).catch(() => []),
+    api.vendors(req.token, true, detail.request.category).catch(() => []),
   ]);
   res.status(error ? 409 : 200).render('admin/request', {
     title: detail.request.reference, detail, staff, vendors, error: error || null,
@@ -237,6 +237,7 @@ router.post('/requests/:id/status', async (req, res, next) => {
   }
 });
 
+
 router.post('/requests/:id/assign', async (req, res, next) => {
   if (!isId(req.params.id)) return next();
   try {
@@ -249,6 +250,7 @@ router.post('/requests/:id/assign', async (req, res, next) => {
     next(err);
   }
 });
+
 
 router.post('/requests/:id/quote', async (req, res, next) => {
   if (!isId(req.params.id)) return next();
@@ -266,6 +268,7 @@ router.post('/requests/:id/quote', async (req, res, next) => {
     next(err);
   }
 });
+
 
 router.post('/requests/:id/schedule', async (req, res, next) => {
   if (!isId(req.params.id)) return next();
@@ -286,6 +289,7 @@ router.post('/requests/:id/schedule', async (req, res, next) => {
   }
 });
 
+
 router.post('/requests/:id/complete', async (req, res, next) => {
   if (!isId(req.params.id)) return next();
   const costRaw = String(req.body.finalCost || '').trim();
@@ -294,7 +298,7 @@ router.post('/requests/:id/complete', async (req, res, next) => {
       finalCost: costRaw ? Number(costRaw) : null,
       completionNotes: String(req.body.completionNotes || '').trim() || null,
     });
-    res.redirect(303, `/admin/requests/${req.params.id}?msg=completed`);
+      res.redirect(303, `/admin/requests/${req.params.id}?msg=completed`);
   } catch (err) {
     if (err instanceof ApiError && [400, 409].includes(err.status)) {
       return renderRequest(req, res, req.params.id, err.message).catch(next);
@@ -302,6 +306,20 @@ router.post('/requests/:id/complete', async (req, res, next) => {
     next(err);
   }
 });
+
+router.post('/requests/:id/remind-landlord', async (req, res, next) => {
+  if (!isId(req.params.id)) return next();
+  try {
+    await api.remindLandlord(req.token, req.params.id);
+    res.redirect(303, `/admin/requests/${req.params.id}?msg=reminded`);
+  } catch (err) {
+    if (err instanceof ApiError && [400, 409].includes(err.status)) {
+      return renderRequest(req, res, req.params.id, err.message).catch(next);
+    }
+    next(err);
+  }
+});
+
 
 // ---------------------------------------------------------------- vendors & technicians
 const TRADES = [
@@ -355,17 +373,16 @@ router.post('/vendors/:id/toggle', async (req, res, next) => {
 // ---------------------------------------------------------------- cleaning catalog & bookings
 router.get('/cleaning', async (req, res, next) => {
   try {
-    const [catalog, bookings, vendors] = await Promise.all([
+    const [catalog, bookings, cleaners] = await Promise.all([
       api.cleaningCatalog(req.token),
       api.cleaningBookings(req.token),
-      api.vendors(req.token, true).catch(() => []),
+      api.vendors(req.token, true, 'CLEANING').catch(() => []),
     ]);
     res.render('admin/cleaning', {
       title: 'Cleaning service',
       catalog,
       bookings,
-      cleaners: vendors.filter((v) => v.trade === 'CLEANING' || v.trade === 'GENERAL_REPAIR'),
-      allVendors: vendors,
+      cleaners,
       formError: req.query.err || null,
     });
   } catch (err) {
@@ -763,6 +780,9 @@ router.post('/clients', async (req, res, next) => {
     phone: String(req.body.phone || '').trim(),
     clientType: 'LANDLORD',
     createLogin: req.body.createLogin === 'on',
+    rentCollectionMethod: String(req.body.rentCollectionMethod || '').trim() || null,
+    paybillOrTill: String(req.body.paybillOrTill || '').trim() || null,
+    accountFormat: String(req.body.accountFormat || '').trim() || null,
   };
   try {
     const created = await api.createClient(req.token, body);
@@ -862,25 +882,52 @@ router.get('/properties/:id', async (req, res, next) => {
   renderProperty(req, res, req.params.id, null, req.query.invite || null).catch(next);
 });
 
-router.post('/properties/:id/units', async (req, res, next) => {
-  if (!isId(req.params.id)) return res.status(404).render('error', { title: 'Not found', code: 404, message: 'Property not found.' });
-  const rentRaw = String(req.body.monthlyRent || '').trim();
-  const body = {
-    unitNumber: String(req.body.unitNumber || '').trim(),
-    floorLabel: String(req.body.floorLabel || '').trim() || null,
-    unitType: String(req.body.unitType || '').trim() || null,
-    monthlyRent: rentRaw ? Number(rentRaw) : null,
-  };
-  try {
-    await api.createUnit(req.token, req.params.id, body);
-    res.redirect(303, `/admin/properties/${req.params.id}?msg=unitCreated`);
-  } catch (err) {
-    if (err instanceof ApiError && [400, 409].includes(err.status)) {
-      return renderProperty(req, res, req.params.id, err.message).catch(next);
+router.post('/properties/:id/units',
+  express.raw({ type: 'multipart/form-data', limit: '100mb' }),
+  async (req, res, next) => {
+    if (!isId(req.params.id)) return res.status(404).render('error', { title: 'Not found', code: 404, message: 'Property not found.' });
+    try {
+      let fields = req.body || {};
+      let files = [];
+      if (Buffer.isBuffer(req.body)) {
+        const form = await new Response(req.body, {
+          headers: { 'content-type': req.headers['content-type'] },
+        }).formData();
+        fields = {
+          unitNumber: form.get('unitNumber'),
+          floorLabel: form.get('floorLabel'),
+          unitType: form.get('unitType'),
+          monthlyRent: form.get('monthlyRent'),
+        };
+        files = form.getAll('files').filter((f) => f && typeof f !== 'string' && f.size > 0);
+      }
+
+      const rentRaw = String(fields.monthlyRent || '').trim();
+      const body = {
+        unitNumber: String(fields.unitNumber || '').trim(),
+        floorLabel: String(fields.floorLabel || '').trim() || null,
+        unitType: String(fields.unitType || '').trim() || null,
+        monthlyRent: rentRaw ? Number(rentRaw) : null,
+      };
+
+      const createdUnit = await api.createUnit(req.token, req.params.id, body);
+      if (files.length) {
+        const mediaForm = new FormData();
+        mediaForm.set('unitId', String(createdUnit.id));
+        files.forEach((f) => mediaForm.append('files', f, f.name));
+        await api.uploadFormData(`/api/v1/admin/properties/${req.params.id}/media/batch`, {
+          token: req.token,
+          formData: mediaForm,
+        });
+      }
+      res.redirect(303, `/admin/properties/${req.params.id}?msg=unitCreated`);
+    } catch (err) {
+      if (err instanceof ApiError && [400, 404, 409].includes(err.status)) {
+        return renderProperty(req, res, req.params.id, err.message).catch(next);
+      }
+      next(err);
     }
-    next(err);
-  }
-});
+  });
 
 router.post('/properties/:id/units/import', async (req, res, next) => {
   if (!isId(req.params.id)) return res.status(404).render('error', { title: 'Not found', code: 404, message: 'Property not found.' });

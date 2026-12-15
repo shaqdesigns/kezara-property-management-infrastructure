@@ -12,9 +12,11 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpStatus;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 
@@ -162,7 +164,9 @@ public class ServiceRequestService {
         }
         User target = null;
         if (in.userId() != null) {
-            target = users.findById(in.userId()).filter(User::isActive)
+            target = users.findById(in.userId())
+                    .filter(User::isActive)
+                    .filter(u -> u.getRole() == Role.ADMIN || u.getRole() == Role.STAFF)
                     .orElseThrow(() -> new ApiException(HttpStatus.BAD_REQUEST, "Choose an active staff member"));
         }
         RequestStatus from = r.getStatus();
@@ -219,6 +223,10 @@ public class ServiceRequestService {
         if (in.vendorId() != null) {
             vendor = vendors.findById(in.vendorId()).filter(Vendor::isActive)
                     .orElseThrow(() -> new ApiException(HttpStatus.BAD_REQUEST, "Choose an active vendor/technician"));
+            if (r.getCategory() != null && vendor.getTrade() != r.getCategory()) {
+                throw new ApiException(HttpStatus.BAD_REQUEST,
+                        "Selected vendor does not match request category " + r.getCategory());
+            }
         }
         r.setVendor(vendor);
         r.setScheduledAt(in.scheduledAt());
@@ -253,6 +261,49 @@ public class ServiceRequestService {
                 actor.id(), Text.clean(in.completionNotes()));
         notifier.requestStatusChanged(r, from, RequestStatus.COMPLETED);
         return RequestView.from(r);
+    }
+
+    /** Sends an approval reminder to the property's landlord (called manually by admin). */
+    @Transactional
+    public RequestView remindLandlord(Long id, AuthUser actor) {
+        ServiceRequest r = find(id);
+        if (r.getStatus() != RequestStatus.PENDING_LANDLORD) {
+            throw new ApiException(HttpStatus.CONFLICT, "Only requests pending landlord approval can be reminded");
+        }
+        sendLandlordReminder(r, actor.id(), "Sent landlord approval reminder notification");
+        return RequestView.from(r);
+    }
+
+    /** Automatically notifies landlords when a PENDING_LANDLORD request exceeds 48 hours without approval. */
+    @Scheduled(fixedDelayString = "${kezara.requests.escalation-check-ms:3600000}")
+    @Transactional
+    public int processOverdueLandlordApprovals() {
+        Instant cutoff = Instant.now().minus(Duration.ofHours(48));
+        List<ServiceRequest> overdue = requests
+                .findByStatusAndCreatedAtBeforeAndEscalatedAtIsNull(RequestStatus.PENDING_LANDLORD, cutoff);
+        for (ServiceRequest r : overdue) {
+            r.setEscalatedAt(Instant.now());
+            sendLandlordReminder(r, null, "Auto-notified landlord after 48h awaiting approval");
+        }
+        return overdue.size();
+    }
+
+    private void sendLandlordReminder(ServiceRequest r, Long actorId, String note) {
+        User landlord = (r.getUnit() != null && r.getUnit().getProperty() != null
+                && r.getUnit().getProperty().getClient() != null)
+                ? r.getUnit().getProperty().getClient().getUser()
+                : null;
+        Instant now = Instant.now();
+        r.setReminderSentAt(now);
+        if (r.getEscalatedAt() == null && r.getCreatedAt() != null
+                && r.getCreatedAt().isBefore(now.minus(Duration.ofHours(48)))) {
+            r.setEscalatedAt(now);
+        }
+        requests.save(r);
+        notifier.landlordApprovalReminder(r, landlord);
+        history.record(EntityType.SERVICE_REQUEST, r.getId(),
+                RequestStatus.PENDING_LANDLORD.name(), RequestStatus.PENDING_LANDLORD.name(),
+                actorId, note);
     }
 
     private ServiceRequest find(Long id) {

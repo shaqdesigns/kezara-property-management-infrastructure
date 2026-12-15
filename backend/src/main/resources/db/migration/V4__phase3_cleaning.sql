@@ -25,7 +25,7 @@ CREATE TABLE dbo.service_catalog (
 IF COL_LENGTH('dbo.approval_rules', 'cleaning_payer') IS NULL
 BEGIN
     ALTER TABLE dbo.approval_rules ADD cleaning_payer VARCHAR(20) NOT NULL CONSTRAINT DF_ar_clean_payer DEFAULT 'TENANT';
-    ALTER TABLE dbo.approval_rules ADD CONSTRAINT CK_ar_clean_payer CHECK (cleaning_payer IN ('TENANT','LANDLORD'));
+    EXEC('ALTER TABLE dbo.approval_rules ADD CONSTRAINT CK_ar_clean_payer CHECK (cleaning_payer IN (''TENANT'',''LANDLORD''))');
 END
 
 /* ---------- 3. Cleaning bookings ---------- */

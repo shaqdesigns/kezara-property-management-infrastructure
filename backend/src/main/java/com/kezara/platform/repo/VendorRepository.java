@@ -9,5 +9,6 @@ import java.util.List;
 public interface VendorRepository extends JpaRepository<Vendor, Long> {
     List<Vendor> findAllByOrderByFullNameAsc();
     List<Vendor> findByActiveTrueOrderByFullNameAsc();
+    List<Vendor> findByTradeOrderByFullNameAsc(RequestCategory trade);
     List<Vendor> findByActiveTrueAndTradeOrderByFullNameAsc(RequestCategory trade);
 }

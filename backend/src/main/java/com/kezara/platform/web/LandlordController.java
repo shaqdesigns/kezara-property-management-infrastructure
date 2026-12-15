@@ -5,6 +5,7 @@ import com.kezara.platform.dto.Dtos.*;
 import com.kezara.platform.security.AuthUser;
 import com.kezara.platform.service.PortalService;
 import com.kezara.platform.service.ProjectService;
+import com.kezara.platform.service.PropertyAdminService;
 import com.kezara.platform.service.PropertyMediaService;
 import com.kezara.platform.service.RentService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -31,13 +32,28 @@ public class LandlordController {
     private final RentService rent;
     private final ProjectService projects;
     private final PropertyMediaService media;
+    private final PropertyAdminService propertyAdmin;
 
     public LandlordController(PortalService portal, RentService rent, ProjectService projects,
-                              PropertyMediaService media) {
+                              PropertyMediaService media, PropertyAdminService propertyAdmin) {
         this.portal = portal;
         this.rent = rent;
         this.projects = projects;
         this.media = media;
+        this.propertyAdmin = propertyAdmin;
+    }
+
+    @GetMapping("/rent-collection")
+    @Operation(summary = "Get the landlord's rent collection details (paybill, till, or M-Pesa phone)")
+    public RentCollectionView getRentCollection(@AuthenticationPrincipal AuthUser landlord) {
+        return propertyAdmin.getLandlordRentCollection(landlord);
+    }
+
+    @PutMapping("/rent-collection")
+    @Operation(summary = "Set or update the landlord's rent collection details (visible to their tenants only)")
+    public RentCollectionView updateRentCollection(@AuthenticationPrincipal AuthUser landlord,
+                                                   @Valid @RequestBody RentCollectionUpdate body) {
+        return propertyAdmin.updateLandlordRentCollection(landlord, body);
     }
 
     @GetMapping("/properties")

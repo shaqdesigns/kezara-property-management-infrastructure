@@ -1,5 +1,6 @@
 package com.kezara.platform.service;
 
+import com.kezara.platform.domain.CleaningBooking;
 import com.kezara.platform.domain.Enums.RequestStatus;
 import com.kezara.platform.domain.Enums.TokenPurpose;
 import com.kezara.platform.domain.Lead;
@@ -18,4 +19,8 @@ public interface NotificationService {
     void requestStatusChanged(ServiceRequest request, RequestStatus from, RequestStatus to);
 
     void passwordTokenIssued(User user, TokenPurpose purpose, String rawToken);
+
+    void cleaningPaymentPrompt(CleaningBooking booking);
+
+    void landlordApprovalReminder(ServiceRequest request, User landlord);
 }

@@ -1,6 +1,7 @@
 package com.kezara.platform.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.kezara.platform.domain.CleaningBooking;
 import com.kezara.platform.domain.Enums.RequestStatus;
 import com.kezara.platform.domain.Enums.TokenPurpose;
 import com.kezara.platform.domain.Enums.Urgency;
@@ -149,6 +150,47 @@ public class LiveNotificationService implements NotificationService {
         if (!isBlank(user.getPhone())) {
             String waText = "Hello " + user.getFullName() + ", set your Kezara Portal password (valid 72h): " + link;
             sendWhatsappAsync(user.getPhone(), waText);
+        }
+    }
+
+    @Override
+    public void cleaningPaymentPrompt(CleaningBooking booking) {
+        fallback.cleaningPaymentPrompt(booking);
+        User tenant = booking.getBookedBy();
+        if (tenant != null && !isBlank(tenant.getEmail()) && !tenant.getEmail().endsWith(".local")) {
+            String subject = "Complete payment for cleaning booking " + booking.getReference();
+            String body = "Hello " + tenant.getFullName() + ",\n\n"
+                    + "Please complete your " + booking.getPaymentMethod() + " payment of KES "
+                    + booking.getQuotedPrice() + " for cleaning booking " + booking.getReference()
+                    + " before a cleaner is assigned.";
+            sendEmailAsync(tenant.getEmail(), subject, body);
+        }
+    }
+
+    @Override
+    public void landlordApprovalReminder(ServiceRequest request, User landlord) {
+        fallback.landlordApprovalReminder(request, landlord);
+        String portalLink = portalBaseUrl + "/portal/login";
+        if (landlord != null) {
+            if (!isBlank(landlord.getEmail()) && !landlord.getEmail().endsWith(".local")) {
+                String subject = "Reminder: Repair request " + request.getReference() + " awaiting your approval";
+                String body = "Hello " + landlord.getFullName() + ",\n\n"
+                        + "Repair request " + request.getReference() + " for " + request.getPropertyName()
+                        + (request.getUnitNumber() != null ? " (Unit " + request.getUnitNumber() + ")" : "")
+                        + " has been awaiting your approval.\nPlease sign in to review: " + portalLink;
+                sendEmailAsync(landlord.getEmail(), subject, body);
+            }
+            if (!isBlank(landlord.getPhone())) {
+                sendWhatsappAsync(landlord.getPhone(),
+                        "Reminder: Repair request " + request.getReference() + " at " + request.getPropertyName()
+                                + " is awaiting your approval. Sign in: " + portalLink);
+            }
+        }
+        if (!isBlank(staffAlertEmail)) {
+            sendEmailAsync(staffAlertEmail,
+                    "Landlord reminder sent: " + request.getReference(),
+                    "A landlord approval reminder was sent for " + request.getReference()
+                            + " (" + request.getPropertyName() + ").");
         }
     }
 

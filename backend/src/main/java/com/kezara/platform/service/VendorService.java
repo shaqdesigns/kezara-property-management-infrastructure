@@ -1,5 +1,6 @@
 package com.kezara.platform.service;
 
+import com.kezara.platform.domain.Enums.RequestCategory;
 import com.kezara.platform.domain.Vendor;
 import com.kezara.platform.dto.Dtos.VendorCreate;
 import com.kezara.platform.dto.Dtos.VendorView;
@@ -23,9 +24,15 @@ public class VendorService {
     }
 
     @Transactional(readOnly = true)
-    public List<VendorView> listAll(boolean activeOnly) {
-        List<Vendor> list = activeOnly ? vendors.findByActiveTrueOrderByFullNameAsc()
-                : vendors.findAllByOrderByFullNameAsc();
+    public List<VendorView> listAll(boolean activeOnly, RequestCategory trade) {
+        List<Vendor> list;
+        if (trade != null) {
+            list = activeOnly ? vendors.findByActiveTrueAndTradeOrderByFullNameAsc(trade)
+                    : vendors.findByTradeOrderByFullNameAsc(trade);
+        } else {
+            list = activeOnly ? vendors.findByActiveTrueOrderByFullNameAsc()
+                    : vendors.findAllByOrderByFullNameAsc();
+        }
         return list.stream().map(VendorView::from).toList();
     }
 

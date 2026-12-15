@@ -1,6 +1,7 @@
 package com.kezara.platform.service;
 
 import com.kezara.platform.domain.*;
+import com.kezara.platform.domain.Enums.RentCollectionMethod;
 import com.kezara.platform.domain.Enums.Role;
 import com.kezara.platform.domain.Enums.TenancyStatus;
 import com.kezara.platform.domain.Enums.TokenPurpose;
@@ -101,6 +102,7 @@ public class PropertyAdminService {
         c.setPhone(phone);
         String type = Text.clean(in.clientType());
         c.setClientType(type == null ? "LANDLORD" : type.toUpperCase());
+        applyRentCollection(c, in.rentCollectionMethod(), in.paybillOrTill(), in.accountFormat(), false);
         c.setSourceLeadId(in.sourceLeadId());
         c.setUser(ownerUser);
         return ClientView.from(clients.save(c), inviteToken);
@@ -165,7 +167,74 @@ public class PropertyAdminService {
         p.setCounty(in.county().trim());
         p.setSegment(in.segment());
         p.setUnitCount(in.unitCount());
+        p.setPaybillOrTill(client.getPaybillOrTill());
+        p.setAccountFormat(client.getAccountFormat());
         return PropertyView.from(properties.save(p));
+    }
+
+    @Transactional(readOnly = true)
+    public RentCollectionView getLandlordRentCollection(AuthUser landlord) {
+        Client client = clients.findByUserId(landlord.id())
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Landlord profile not found"));
+        return new RentCollectionView(client.getRentCollectionMethod(), client.getPaybillOrTill(), client.getAccountFormat());
+    }
+
+    @Transactional
+    public RentCollectionView updateLandlordRentCollection(AuthUser landlord, RentCollectionUpdate in) {
+        Client client = clients.findByUserId(landlord.id())
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Landlord profile not found"));
+        String previousPaybill = client.getPaybillOrTill();
+        applyRentCollection(client, in.rentCollectionMethod(), in.paybillOrTill(), in.accountFormat(), true);
+        clients.save(client);
+
+        for (Property prop : properties.findByClientUserIdOrderByNameAsc(landlord.id())) {
+            if (prop.getPaybillOrTill() == null || prop.getPaybillOrTill().equals(previousPaybill)) {
+                prop.setPaybillOrTill(client.getPaybillOrTill());
+                prop.setAccountFormat(client.getAccountFormat());
+                properties.save(prop);
+            }
+        }
+        return new RentCollectionView(client.getRentCollectionMethod(), client.getPaybillOrTill(), client.getAccountFormat());
+    }
+
+    private static void applyRentCollection(Client client, RentCollectionMethod method,
+                                            String rawNumber, String rawAccount, boolean required) {
+        String number = Text.clean(rawNumber);
+        String account = Text.clean(rawAccount);
+        if (method == null) {
+            if (required) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "Choose a rent collection payment method");
+            }
+            if (number == null && account == null) {
+                client.setRentCollectionMethod(null);
+                client.setPaybillOrTill(null);
+                client.setAccountFormat(null);
+                return;
+            }
+            // Backwards-compatible fallback when only a number/paybill was supplied
+            method = account != null ? RentCollectionMethod.PAYBILL : RentCollectionMethod.TILL;
+        }
+        if (number == null) {
+            String label = switch (method) {
+                case PAYBILL -> "Business No";
+                case TILL -> "Till No";
+                case PHONE -> "M-Pesa Phone Number";
+            };
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Enter the " + label);
+        }
+        if (method == RentCollectionMethod.PAYBILL && account == null) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Enter the Account Number for Paybill");
+        }
+        if (method == RentCollectionMethod.PHONE) {
+            String normalized = PhoneNormalizer.normalize(number);
+            if (normalized == null) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "Enter a valid Kenyan phone number");
+            }
+            number = normalized;
+        }
+        client.setRentCollectionMethod(method);
+        client.setPaybillOrTill(number);
+        client.setAccountFormat(method == RentCollectionMethod.PAYBILL ? account : null);
     }
 
     @Transactional

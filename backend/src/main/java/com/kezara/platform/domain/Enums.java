@@ -48,6 +48,12 @@ public final class Enums {
 
     public enum CleaningPayer { TENANT, LANDLORD }
 
+    public enum PaymentMethod { CASH, MPESA }
+
+    public enum PaymentStatus { PENDING, PAID }
+
+    public enum RentCollectionMethod { PAYBILL, TILL, PHONE }
+
     public enum FeeType { PERCENTAGE, FLAT_PER_UNIT }
 
     public enum SubmissionStatus { SUBMITTED, CONFIRMED, REJECTED }

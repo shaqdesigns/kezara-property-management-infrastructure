@@ -29,10 +29,12 @@ public class CleaningService {
     private final VendorRepository vendors;
     private final UserRepository users;
     private final ReferenceGenerator references;
+    private final NotificationService notifications;
 
     public CleaningService(ServiceCatalogRepository catalog, CleaningBookingRepository bookings,
                            TenancyRepository tenancies, ApprovalRuleRepository approvalRules,
-                           VendorRepository vendors, UserRepository users, ReferenceGenerator references) {
+                           VendorRepository vendors, UserRepository users,
+                           ReferenceGenerator references, NotificationService notifications) {
         this.catalog = catalog;
         this.bookings = bookings;
         this.tenancies = tenancies;
@@ -40,6 +42,7 @@ public class CleaningService {
         this.vendors = vendors;
         this.users = users;
         this.references = references;
+        this.notifications = notifications;
     }
 
     // ------------------------------------------------------------------ catalog
@@ -138,10 +141,25 @@ public class CleaningService {
         b.setRecurrence(in.recurrence());
         b.setQuotedPrice(price);
         b.setPayer(payer);
+        b.setPaymentMethod(in.paymentMethod());
+        b.setPaymentStatus(PaymentStatus.PENDING);
         b.setPaymentRef(Text.clean(in.paymentRef()));
         b.setNotes(Text.clean(in.notes()));
         b.setStatus(BookingStatus.PENDING);
-        return CleaningBookingView.from(bookings.save(b));
+
+        if (in.paymentMethod() == PaymentMethod.CASH) {
+            // Assign an active cleaning vendor immediately; payment stays PENDING until cash collection.
+            vendors.findByActiveTrueAndTradeOrderByFullNameAsc(RequestCategory.CLEANING).stream()
+                    .findFirst()
+                    .ifPresent(b::setCleaner);
+        }
+
+        CleaningBooking saved = bookings.save(b);
+        if (in.paymentMethod() == PaymentMethod.MPESA) {
+            // Prompt M-Pesa payment before a cleaner is assigned.
+            notifications.cleaningPaymentPrompt(saved);
+        }
+        return CleaningBookingView.from(saved);
     }
 
     @Transactional
@@ -170,7 +188,8 @@ public class CleaningService {
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Booking not found"));
         if (in.cleanerId() != null) {
             Vendor cleaner = vendors.findById(in.cleanerId()).filter(Vendor::isActive)
-                    .orElseThrow(() -> new ApiException(HttpStatus.BAD_REQUEST, "Choose an active cleaner/vendor"));
+                    .filter(v -> v.getTrade() == RequestCategory.CLEANING)
+                    .orElseThrow(() -> new ApiException(HttpStatus.BAD_REQUEST, "Choose an active cleaner"));
             b.setCleaner(cleaner);
         }
         BookingStatus prev = b.getStatus();
@@ -191,6 +210,8 @@ public class CleaningService {
             next.setRecurrence(b.getRecurrence());
             next.setQuotedPrice(b.getQuotedPrice());
             next.setPayer(b.getPayer());
+            next.setPaymentMethod(b.getPaymentMethod());
+            next.setPaymentStatus(PaymentStatus.PENDING);
             next.setCleaner(b.getCleaner());
             next.setStatus(BookingStatus.CONFIRMED);
             next.setNotes("Recurring booking from " + b.getReference());

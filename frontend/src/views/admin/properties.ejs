@@ -32,10 +32,10 @@
 
 <h2>Property owners (clients)</h2>
 <div class="table-wrap"><table class="table">
-  <thead><tr><th>Name</th><th>Company</th><th>Phone</th><th>Email</th><th>Status</th><th>Actions</th></tr></thead>
+  <thead><tr><th>Name</th><th>Company</th><th>Phone</th><th>Email</th><th>Rent collection</th><th>Status</th><th>Actions</th></tr></thead>
   <tbody>
     <% if (!clients.length) { %>
-      <tr><td colspan="6">No clients yet.</td></tr>
+      <tr><td colspan="7">No clients yet.</td></tr>
     <% } %>
     <% clients.forEach(function (c) { %>
       <tr>
@@ -43,6 +43,11 @@
         <td><%= c.companyName || '—' %></td>
         <td><%= c.phone %></td>
         <td><%= c.email || '—' %></td>
+        <td>
+          <% if (c.paybillOrTill) { %>
+            <% if (c.rentCollectionMethod) { %><small class="muted"><%= pretty(c.rentCollectionMethod) %>:</small> <% } %><strong><%= c.paybillOrTill %></strong><% if (c.accountFormat) { %><br><small class="muted">Acc: <%= c.accountFormat %></small><% } %>
+          <% } else { %>—<% } %>
+        </td>
         <td><span class="badge <%= c.active ? 's-ACTIVE' : 's-ENDED' %>"><%= c.active ? (c.userId ? 'Active (Portal)' : 'Active') : 'Terminated' %></span></td>
         <td>
           <% if (c.active) { %>
@@ -72,6 +77,25 @@
   <div class="field"><label for="c-comp">Company (optional)</label><input id="c-comp" name="companyName" maxlength="160"></div>
   <div class="field"><label for="c-phone">Phone</label><input id="c-phone" name="phone" required placeholder="0712345678"></div>
   <div class="field"><label for="c-email">Email</label><input id="c-email" name="email" type="email" maxlength="180"></div>
+  <div data-rent-collection-form>
+    <div class="field">
+      <label for="c-rc-method">Rent collection method (optional)</label>
+      <select id="c-rc-method" name="rentCollectionMethod" data-rc-method>
+        <option value="">-- Set later --</option>
+        <option value="PAYBILL">Paybill</option>
+        <option value="TILL">Till Number</option>
+        <option value="PHONE">M-Pesa Phone Number</option>
+      </select>
+    </div>
+    <div class="field" data-rc-number-wrap hidden>
+      <label for="c-paybill" data-rc-number-label>Business No</label>
+      <input id="c-paybill" name="paybillOrTill" data-rc-number-input maxlength="40" placeholder="e.g. 522522">
+    </div>
+    <div class="field" data-rc-account-wrap hidden>
+      <label for="c-accfmt">Account Number</label>
+      <input id="c-accfmt" name="accountFormat" data-rc-account-input maxlength="80" placeholder="e.g. Unit number (A1)">
+    </div>
+  </div>
   <div class="field"><label><input type="checkbox" name="createLogin" checked> Create landlord portal login &amp; issue set-password link</label></div>
   <button class="btn" type="submit">Add owner</button>
 </form>

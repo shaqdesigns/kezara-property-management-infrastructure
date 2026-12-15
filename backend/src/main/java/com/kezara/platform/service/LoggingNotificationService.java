@@ -1,5 +1,6 @@
 package com.kezara.platform.service;
 
+import com.kezara.platform.domain.CleaningBooking;
 import com.kezara.platform.domain.Enums.RequestStatus;
 import com.kezara.platform.domain.Enums.TokenPurpose;
 import com.kezara.platform.domain.Enums.Urgency;
@@ -39,5 +40,17 @@ public class LoggingNotificationService implements NotificationService {
     public void passwordTokenIssued(User user, TokenPurpose purpose, String rawToken) {
         // Security rule: never log raw tokens or personal emails/phones.
         log.info("Issued {} password token for user id={}", purpose, user.getId());
+    }
+
+    @Override
+    public void cleaningPaymentPrompt(CleaningBooking booking) {
+        log.info("Cleaning booking {} awaiting {} payment ({})",
+                booking.getReference(), booking.getPaymentMethod(), booking.getQuotedPrice());
+    }
+
+    @Override
+    public void landlordApprovalReminder(ServiceRequest request, User landlord) {
+        log.info("Landlord approval reminder sent for request {} (landlordUserId={})",
+                request.getReference(), landlord != null ? landlord.getId() : null);
     }
 }

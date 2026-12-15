@@ -24,7 +24,7 @@
             <input type="hidden" name="_csrf" value="<%= csrfToken %>">
             <select name="cleanerId">
               <option value="">-- Cleaner --</option>
-              <% allVendors.forEach(function (v) { %><option value="<%= v.id %>"<%- b.cleanerId === v.id ? ' selected' : '' %>><%= v.fullName %></option><% }) %>
+              <% cleaners.forEach(function (v) { %><option value="<%= v.id %>"<%- b.cleanerId === v.id ? ' selected' : '' %>><%= v.fullName %></option><% }) %>
             </select>
             <select name="status">
               <option value="CONFIRMED"<%- b.status === 'CONFIRMED' ? ' selected' : '' %>>Confirm</option>

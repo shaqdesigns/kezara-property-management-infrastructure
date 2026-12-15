@@ -81,6 +81,23 @@ module.exports = {
     if (!res.ok) throw new ApiError(res.status, (data && data.message) || 'Upload failed', data && data.fieldErrors);
     return data;
   },
+  uploadFormData: async (path, { token, formData }) => {
+    const res = await fetch(config.apiBase + path, {
+      method: 'POST',
+      headers: {
+        Accept: 'application/json',
+        'X-Public-Key': config.publicKey,
+        Authorization: `Bearer ${token}`,
+      },
+      body: formData,
+      signal: AbortSignal.timeout(25000),
+    });
+    const text = await res.text();
+    let data = null;
+    try { data = text ? JSON.parse(text) : null; } catch (e) { data = null; }
+    if (!res.ok) throw new ApiError(res.status, (data && data.message) || 'Upload failed', data && data.fieldErrors);
+    return data;
+  },
   // staff
   login: (email, password, ip) => call('POST', '/api/v1/auth/login', { body: { email, password }, ip }),
   me: (token) => call('GET', '/api/v1/auth/me', { token }),
@@ -147,13 +164,17 @@ module.exports = {
   landlordPropertyMedia: (token, id) => call('GET', `/api/v1/landlord/properties/${id}/media`, { token }),
   landlordConfirmListing: (token, id, confirmed) =>
     call('POST', `/api/v1/landlord/properties/${id}/confirm-listing`, { token, query: { confirmed } }),
+  landlordGetRentCollection: (token) => call('GET', '/api/v1/landlord/rent-collection', { token }),
+  landlordSaveRentCollection: (token, body) => call('PUT', '/api/v1/landlord/rent-collection', { token, body }),
   // admin: vendors & dispatch
-  vendors: (token, activeOnly) => call('GET', '/api/v1/admin/vendors', { token, query: { activeOnly } }),
+  vendors: (token, activeOnly, trade) =>
+    call('GET', '/api/v1/admin/vendors', { token, query: trade ? { activeOnly, trade } : { activeOnly } }),
   createVendor: (token, body) => call('POST', '/api/v1/admin/vendors', { token, body }),
   toggleVendor: (token, id) => call('POST', `/api/v1/admin/vendors/${id}/toggle`, { token }),
   quoteRequest: (token, id, body) => call('POST', `/api/v1/admin/requests/${id}/quote`, { token, body }),
   scheduleRequest: (token, id, body) => call('POST', `/api/v1/admin/requests/${id}/schedule`, { token, body }),
   completeRequest: (token, id, body) => call('POST', `/api/v1/admin/requests/${id}/complete`, { token, body }),
+  remindLandlord: (token, id) => call('POST', `/api/v1/admin/requests/${id}/remind-landlord`, { token }),
   // tenant portal
   tenantUnit: (token) => call('GET', '/api/v1/tenant/unit', { token }),
   tenantRequests: (token) => call('GET', '/api/v1/tenant/requests', { token }),

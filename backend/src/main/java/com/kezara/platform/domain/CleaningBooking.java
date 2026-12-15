@@ -54,6 +54,14 @@ public class CleaningBooking {
     @Column(name = "payer", nullable = false, length = 20)
     private CleaningPayer payer;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "payment_method", nullable = false, length = 20)
+    private PaymentMethod paymentMethod = PaymentMethod.CASH;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "payment_status", nullable = false, length = 20)
+    private PaymentStatus paymentStatus = PaymentStatus.PENDING;
+
     @Column(name = "payment_ref", length = 60)
     private String paymentRef;
 

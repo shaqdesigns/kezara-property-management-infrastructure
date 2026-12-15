@@ -1,4 +1,4 @@
-const CACHE_NAME = 'kezara-static-v1';
+const CACHE_NAME = 'kezara-static-v3';
 const STATIC_ASSETS = [
   '/css/site.css',
   '/js/site.js',

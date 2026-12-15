@@ -10,6 +10,37 @@
 <% } %>
 <% if (formError) { %><p class="notice bad" role="alert"><%= formError %></p><% } %>
 
+<h2>Rent collection details (visible to your tenants only)</h2>
+<%
+  const rcMethod = (typeof rentCollection !== 'undefined' && rentCollection && rentCollection.rentCollectionMethod) ? rentCollection.rentCollectionMethod : 'PAYBILL';
+  const rcNumLabel = rcMethod === 'TILL' ? 'Till No' : (rcMethod === 'PHONE' ? 'M-Pesa Phone Number' : 'Business No');
+  const rcNumPlaceholder = rcMethod === 'TILL' ? 'e.g. 819200' : (rcMethod === 'PHONE' ? 'e.g. 0712345678' : 'e.g. 522522');
+%>
+<form method="post" action="/portal/landlord/rent-collection" class="form box" data-rent-collection-form>
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <div class="field">
+    <label for="rc-method">Payment method</label>
+    <select id="rc-method" name="rentCollectionMethod" data-rc-method required>
+      <option value="PAYBILL"<%- rcMethod === 'PAYBILL' ? ' selected' : '' %>>Paybill</option>
+      <option value="TILL"<%- rcMethod === 'TILL' ? ' selected' : '' %>>Till Number</option>
+      <option value="PHONE"<%- rcMethod === 'PHONE' ? ' selected' : '' %>>M-Pesa Phone Number</option>
+    </select>
+  </div>
+  <div class="field" data-rc-number-wrap>
+    <label for="rc-paybill" data-rc-number-label><%= rcNumLabel %></label>
+    <input id="rc-paybill" name="paybillOrTill" data-rc-number-input required maxlength="40"
+           value="<%= (typeof rentCollection !== 'undefined' && rentCollection && rentCollection.paybillOrTill) ? rentCollection.paybillOrTill : '' %>"
+           placeholder="<%= rcNumPlaceholder %>">
+  </div>
+  <div class="field" data-rc-account-wrap<%- rcMethod !== 'PAYBILL' ? ' hidden' : '' %>>
+    <label for="rc-fmt">Account Number</label>
+    <input id="rc-fmt" name="accountFormat" data-rc-account-input maxlength="80"<%- rcMethod === 'PAYBILL' ? ' required' : '' %>
+           value="<%= (typeof rentCollection !== 'undefined' && rentCollection && rentCollection.accountFormat) ? rentCollection.accountFormat : '' %>"
+           placeholder="e.g. Unit number (A1)">
+  </div>
+  <button class="btn btn-small" type="submit">Save rent collection details</button>
+</form>
+
 <h2>Your properties &amp; house hunting confirmation</h2>
 <div class="table-wrap"><table class="table">
   <thead><tr><th>Property</th><th>Address</th><th>County</th><th>Media</th><th>House Hunting Status</th></tr></thead>

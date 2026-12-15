@@ -29,6 +29,9 @@
   <div class="cards three">
     <% services.forEach(function (s) { %>
       <article class="card">
+        <div class="card-media">
+          <img src="/img/buildings/<%= s.slug %>.jpg" alt="<%= s.title %>">
+        </div>
         <h3><%= s.title %></h3>
         <p><%= s.tagline %></p>
         <p><a class="more" href="/services/<%= s.slug %>">See the service</a></p>

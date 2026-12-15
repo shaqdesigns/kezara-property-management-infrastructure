@@ -1,14 +1,22 @@
 package com.kezara.platform;
 
 import com.jayway.jsonpath.JsonPath;
+import com.kezara.platform.domain.ServiceRequest;
+import com.kezara.platform.repo.ServiceRequestRepository;
+import com.kezara.platform.service.ServiceRequestService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
+
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
@@ -40,6 +48,15 @@ class KezaraApiTest {
 
     @Autowired
     MockMvc mvc;
+
+    @Autowired
+    ServiceRequestService serviceRequests;
+
+    @Autowired
+    ServiceRequestRepository serviceRequestRepo;
+
+    @Autowired
+    JdbcTemplate jdbc;
 
     @Test
     void publicEndpointsRequireTheApiKey() throws Exception {
@@ -454,12 +471,38 @@ class KezaraApiTest {
                 .andReturn().getResponse().getContentAsString();
         Number serviceId = JsonPath.read(catResp, "$[0].id");
 
-        // Tenant books a weekly cleaning
+        // Seed an active cleaning vendor so CASH bookings can auto-assign immediately
+        String vendorResp = mvc.perform(post("/api/v1/admin/vendors").header("Authorization", adminAuth)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"fullName\":\"Grace Cleaner\",\"trade\":\"CLEANING\",\"phone\":\"+254711000222\"}"))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        Number cleanerId = JsonPath.read(vendorResp, "$.id");
+
+        // Missing paymentMethod is rejected with 400
+        mvc.perform(post("/api/v1/tenant/cleaning/bookings").header("Authorization", tenantJwt)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"serviceId\":" + serviceId + ",\"scheduledDate\":\"2026-12-10\",\"timeSlot\":\"MORNING\",\"recurrence\":\"ONE_TIME\"}"))
+                .andExpect(status().isBadRequest());
+
+        // CASH booking assigns an active cleaner immediately while paymentStatus remains PENDING
+        mvc.perform(post("/api/v1/tenant/cleaning/bookings").header("Authorization", tenantJwt)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"serviceId\":" + serviceId + ",\"scheduledDate\":\"2026-12-09\",\"timeSlot\":\"AFTERNOON\",\"recurrence\":\"ONE_TIME\",\"paymentMethod\":\"CASH\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.paymentMethod").value("CASH"))
+                .andExpect(jsonPath("$.paymentStatus").value("PENDING"))
+                .andExpect(jsonPath("$.cleanerId").value(cleanerId.intValue()));
+
+        // Tenant books a weekly cleaning via MPESA (cleaner not assigned until payment)
         String bookResp = mvc.perform(post("/api/v1/tenant/cleaning/bookings").header("Authorization", tenantJwt)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"serviceId\":" + serviceId + ",\"scheduledDate\":\"2026-12-10\",\"timeSlot\":\"MORNING\",\"recurrence\":\"WEEKLY\",\"paymentRef\":\"MPESA123\"}"))
+                        .content("{\"serviceId\":" + serviceId + ",\"scheduledDate\":\"2026-12-10\",\"timeSlot\":\"MORNING\",\"recurrence\":\"WEEKLY\",\"paymentMethod\":\"MPESA\",\"paymentRef\":\"MPESA123\"}"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.quotedPrice").value(3000.0))
+                .andExpect(jsonPath("$.paymentMethod").value("MPESA"))
+                .andExpect(jsonPath("$.paymentStatus").value("PENDING"))
+                .andExpect(jsonPath("$.cleanerId").doesNotExist())
                 .andExpect(jsonPath("$.status").value("PENDING"))
                 .andReturn().getResponse().getContentAsString();
         Number bookingId = JsonPath.read(bookResp, "$.id");
@@ -477,10 +520,10 @@ class KezaraApiTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("COMPLETED"));
 
-        // Tenant now sees 2 bookings (completed + next week's recurring booking)
+        // Tenant now sees 3 bookings (CASH + completed MPESA + next week's recurring booking)
         mvc.perform(get("/api/v1/tenant/cleaning/bookings").header("Authorization", tenantJwt))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(2));
+                .andExpect(jsonPath("$.length()").value(3));
     }
 
     @Test
@@ -777,7 +820,7 @@ class KezaraApiTest {
         Number svcId = JsonPath.read(catAResp, "$[0].id");
         String clnAResp = mvc.perform(post("/api/v1/tenant/cleaning/bookings").header("Authorization", tAJwt)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"serviceId\":" + svcId + ",\"scheduledDate\":\"2026-12-15\",\"timeSlot\":\"MORNING\",\"recurrence\":\"ONE_TIME\"}"))
+                        .content("{\"serviceId\":" + svcId + ",\"scheduledDate\":\"2026-12-15\",\"timeSlot\":\"MORNING\",\"recurrence\":\"ONE_TIME\",\"paymentMethod\":\"CASH\"}"))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
         Number clnAId = JsonPath.read(clnAResp, "$.id");
 
@@ -891,6 +934,272 @@ class KezaraApiTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.listedForRent").value(false));
         mvc.perform(get("/api/v1/public/listings").param("q", "HH Residency").header("X-Public-Key", KEY))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void feature3RoleAndTradeFilteringForAssignments() throws Exception {
+        String adminAuth = "Bearer " + loginAs("admin@kezara.test", "ChangeMe-12345", "10.0.0.44");
+
+        // Create a landlord (with login) and a tenant user
+        String clientResp = mvc.perform(post("/api/v1/admin/clients").header("Authorization", adminAuth)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"fullName\":\"Landlord Filter\",\"clientType\":\"LANDLORD\",\"phone\":\"+254700333111\",\"email\":\"ll.filter@example.com\",\"createLogin\":true}"))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        Number clientId = JsonPath.read(clientResp, "$.id");
+        Number landlordUserId = JsonPath.read(clientResp, "$.userId");
+
+        String propResp = mvc.perform(post("/api/v1/admin/properties").header("Authorization", adminAuth)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"clientId\":" + clientId + ",\"name\":\"Filter Court\",\"county\":\"Nairobi\",\"address\":\"Kilimani Rd\",\"segment\":\"RESIDENTIAL\",\"unitCount\":5}"))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        Number propId = JsonPath.read(propResp, "$.id");
+
+        String unitResp = mvc.perform(post("/api/v1/admin/properties/" + propId + "/units").header("Authorization", adminAuth)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"unitNumber\":\"F1\",\"unitType\":\"1BR\"}"))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        Number unitId = JsonPath.read(unitResp, "$.id");
+
+        String tenResp = mvc.perform(post("/api/v1/admin/tenancies").header("Authorization", adminAuth)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"unitId\":" + unitId + ",\"fullName\":\"Tenant User\",\"email\":\"tenuser.filter@example.com\",\"phone\":\"+254700333113\",\"startDate\":\"2026-11-01\"}"))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        Number tenantUserId = JsonPath.read(tenResp, "$.tenantUserId");
+
+        // GET /api/v1/admin/users must only include ADMIN/STAFF, never LANDLORD or TENANT
+        mvc.perform(get("/api/v1/admin/users").header("Authorization", adminAuth))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.role=='TENANT')]").isEmpty())
+                .andExpect(jsonPath("$[?(@.role=='LANDLORD')]").isEmpty());
+
+        // Create a plumbing request and try assigning tenant/landlord -> 400
+        mvc.perform(post("/api/v1/public/requests")
+                        .header("X-Public-Key", KEY).header("X-Client-IP", "10.0.0.45")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"requesterName\":\"Caller\",\"phone\":\"+254711999888\",\"requesterRole\":\"TENANT\",\"propertyName\":\"Filter Court\",\"location\":\"Nairobi\",\"category\":\"PLUMBING\",\"urgency\":\"HIGH\",\"description\":\"Burst pipe under sink\",\"consent\":true}"))
+                .andExpect(status().isCreated());
+        String listResp = mvc.perform(get("/api/v1/admin/requests").header("Authorization", adminAuth))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        Number reqId = JsonPath.read(listResp, "$.items[0].id");
+
+        mvc.perform(patch("/api/v1/admin/requests/" + reqId + "/assignee").header("Authorization", adminAuth)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"userId\":" + tenantUserId + "}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(patch("/api/v1/admin/requests/" + reqId + "/assignee").header("Authorization", adminAuth)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"userId\":" + landlordUserId + "}"))
+                .andExpect(status().isBadRequest());
+
+        // Create a PLUMBING vendor and a CLEANING vendor
+        String plumberResp = mvc.perform(post("/api/v1/admin/vendors").header("Authorization", adminAuth)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"fullName\":\"Peter Plumber\",\"trade\":\"PLUMBING\",\"phone\":\"+254711111222\"}"))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        Number plumberId = JsonPath.read(plumberResp, "$.id");
+
+        String cleanerResp = mvc.perform(post("/api/v1/admin/vendors").header("Authorization", adminAuth)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"fullName\":\"Clara Cleaner\",\"trade\":\"CLEANING\",\"phone\":\"+254711111333\"}"))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        Number cleanerId = JsonPath.read(cleanerResp, "$.id");
+
+        // Trade filter returns only PLUMBING vendors (no cleaners)
+        mvc.perform(get("/api/v1/admin/vendors").param("activeOnly", "true").param("trade", "PLUMBING")
+                        .header("Authorization", adminAuth))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.trade!='PLUMBING')]").isEmpty())
+                .andExpect(jsonPath("$[?(@.id==" + plumberId + ")]").isNotEmpty());
+
+        // Scheduling a CLEANING vendor on a PLUMBING request is rejected with 400
+        mvc.perform(patch("/api/v1/admin/requests/" + reqId + "/status").header("Authorization", adminAuth)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"TRIAGED\"}"))
+                .andExpect(status().isOk());
+        mvc.perform(patch("/api/v1/admin/requests/" + reqId + "/status").header("Authorization", adminAuth)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"ASSIGNED\"}"))
+                .andExpect(status().isOk());
+        mvc.perform(post("/api/v1/admin/requests/" + reqId + "/schedule").header("Authorization", adminAuth)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"vendorId\":" + cleanerId + ",\"scheduledAt\":\"2026-12-20T10:00:00Z\"}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post("/api/v1/admin/requests/" + reqId + "/schedule").header("Authorization", adminAuth)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"vendorId\":" + plumberId + ",\"scheduledAt\":\"2026-12-20T10:00:00Z\"}"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void feature4LandlordApprovalReminderAnd48HourCheck() throws Exception {
+        String adminAuth = "Bearer " + loginAs("admin@kezara.test", "ChangeMe-12345", "10.0.0.46");
+
+        // Setup landlord, property, unit, and tenant
+        String clientResp = mvc.perform(post("/api/v1/admin/clients").header("Authorization", adminAuth)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"fullName\":\"Landlord Reminder\",\"clientType\":\"LANDLORD\",\"phone\":\"+254700444111\",\"email\":\"ll.remind@example.com\",\"createLogin\":true}"))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        Number clientId = JsonPath.read(clientResp, "$.id");
+
+        String propResp = mvc.perform(post("/api/v1/admin/properties").header("Authorization", adminAuth)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"clientId\":" + clientId + ",\"name\":\"Remind Court\",\"county\":\"Nairobi\",\"address\":\"Lavington\",\"segment\":\"RESIDENTIAL\",\"unitCount\":2}"))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        Number propId = JsonPath.read(propResp, "$.id");
+
+        String unitResp = mvc.perform(post("/api/v1/admin/properties/" + propId + "/units").header("Authorization", adminAuth)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"unitNumber\":\"R1\",\"unitType\":\"2BR\"}"))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        Number unitId = JsonPath.read(unitResp, "$.id");
+
+        String tenResp = mvc.perform(post("/api/v1/admin/tenancies").header("Authorization", adminAuth)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"unitId\":" + unitId + ",\"fullName\":\"Tenant Reminder\",\"email\":\"ten.remind@example.com\",\"phone\":\"+254700444112\",\"startDate\":\"2026-11-01\"}"))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        String inviteToken = JsonPath.read(tenResp, "$.inviteToken");
+
+        mvc.perform(post("/api/v1/auth/set-password")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"token\":\"" + inviteToken + "\",\"newPassword\":\"TenantPass-123\",\"consent\":true}"))
+                .andExpect(status().isOk());
+        String tenantJwt = "Bearer " + loginAs("ten.remind@example.com", "TenantPass-123", "10.0.0.47");
+
+        // Tenant submits request -> PENDING_LANDLORD
+        String reqResp = mvc.perform(post("/api/v1/tenant/requests").header("Authorization", tenantJwt)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"category\":\"PLUMBING\",\"urgency\":\"HIGH\",\"description\":\"Shower mixer leaking behind wall.\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("PENDING_LANDLORD"))
+                .andReturn().getResponse().getContentAsString();
+        Number reqId = JsonPath.read(reqResp, "$.id");
+
+        // Admin manually sends landlord reminder
+        mvc.perform(post("/api/v1/admin/requests/" + reqId + "/remind-landlord").header("Authorization", adminAuth))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("PENDING_LANDLORD"));
+
+        ServiceRequest afterManual = serviceRequestRepo.findById(reqId.longValue()).orElseThrow();
+        org.junit.jupiter.api.Assertions.assertNotNull(afterManual.getReminderSentAt());
+
+        // Simulate request waiting > 48 hours -> scheduled check auto-escalates/notifies
+        Instant sixtyHoursAgo = Instant.now().minus(60, ChronoUnit.HOURS);
+        jdbc.update("UPDATE service_requests SET created_at = ? WHERE id = ?",
+                Timestamp.from(sixtyHoursAgo), reqId.longValue());
+
+        int notifiedCount = serviceRequests.processOverdueLandlordApprovals();
+        org.junit.jupiter.api.Assertions.assertTrue(notifiedCount >= 1);
+
+        ServiceRequest after48h = serviceRequestRepo.findById(reqId.longValue()).orElseThrow();
+        org.junit.jupiter.api.Assertions.assertNotNull(after48h.getEscalatedAt());
+    }
+
+    @Test
+    void feature5LandlordRentCollectionOnboardingAndTenantVisibility() throws Exception {
+        String adminAuth = "Bearer " + loginAs("admin@kezara.test", "ChangeMe-12345", "10.0.0.48");
+
+        // 1. Onboard Landlord A with PAYBILL rent collection details during onboarding
+        String cAResp = mvc.perform(post("/api/v1/admin/clients").header("Authorization", adminAuth)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"fullName\":\"Landlord RC A\",\"clientType\":\"LANDLORD\",\"phone\":\"+254700555111\",\"email\":\"ll.rca@example.com\",\"createLogin\":true,\"rentCollectionMethod\":\"PAYBILL\",\"paybillOrTill\":\"522522\",\"accountFormat\":\"Unit {unit}\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.rentCollectionMethod").value("PAYBILL"))
+                .andExpect(jsonPath("$.paybillOrTill").value("522522"))
+                .andExpect(jsonPath("$.accountFormat").value("Unit {unit}"))
+                .andReturn().getResponse().getContentAsString();
+        Number cAId = JsonPath.read(cAResp, "$.id");
+
+        // 2. Onboard Landlord B without initial rent collection details; Landlord B sets them via portal
+        String cBResp = mvc.perform(post("/api/v1/admin/clients").header("Authorization", adminAuth)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"fullName\":\"Landlord RC B\",\"clientType\":\"LANDLORD\",\"phone\":\"+254700555222\",\"email\":\"ll.rcb@example.com\",\"createLogin\":true}"))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        Number cBId = JsonPath.read(cBResp, "$.id");
+        String llBInvite = JsonPath.read(cBResp, "$.inviteToken");
+
+        mvc.perform(post("/api/v1/auth/set-password")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"token\":\"" + llBInvite + "\",\"newPassword\":\"LandlordPass-123\",\"consent\":true}"))
+                .andExpect(status().isOk());
+        String llBJwt = "Bearer " + loginAs("ll.rcb@example.com", "LandlordPass-123", "10.0.0.49");
+
+        // Create properties & units for both landlords
+        String pAResp = mvc.perform(post("/api/v1/admin/properties").header("Authorization", adminAuth)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"clientId\":" + cAId + ",\"name\":\"RC Court A\",\"county\":\"Nairobi\",\"address\":\"Westlands\",\"segment\":\"RESIDENTIAL\",\"unitCount\":2}"))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        Number pAId = JsonPath.read(pAResp, "$.id");
+        String uAResp = mvc.perform(post("/api/v1/admin/properties/" + pAId + "/units").header("Authorization", adminAuth)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"unitNumber\":\"A1\",\"unitType\":\"1BR\",\"monthlyRent\":25000}"))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        Number uAId = JsonPath.read(uAResp, "$.id");
+
+        String pBResp = mvc.perform(post("/api/v1/admin/properties").header("Authorization", adminAuth)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"clientId\":" + cBId + ",\"name\":\"RC Court B\",\"county\":\"Nairobi\",\"address\":\"Kilimani\",\"segment\":\"RESIDENTIAL\",\"unitCount\":2}"))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        Number pBId = JsonPath.read(pBResp, "$.id");
+        String uBResp = mvc.perform(post("/api/v1/admin/properties/" + pBId + "/units").header("Authorization", adminAuth)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"unitNumber\":\"B1\",\"unitType\":\"1BR\",\"monthlyRent\":30000}"))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        Number uBId = JsonPath.read(uBResp, "$.id");
+
+        // Landlord B: PAYBILL without accountFormat is rejected with 400
+        mvc.perform(put("/api/v1/landlord/rent-collection").header("Authorization", llBJwt)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"rentCollectionMethod\":\"PAYBILL\",\"paybillOrTill\":\"522522\"}"))
+                .andExpect(status().isBadRequest());
+
+        // Landlord B sets PHONE rent collection details after onboarding
+        mvc.perform(put("/api/v1/landlord/rent-collection").header("Authorization", llBJwt)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"rentCollectionMethod\":\"PHONE\",\"paybillOrTill\":\"0712345678\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.rentCollectionMethod").value("PHONE"))
+                .andExpect(jsonPath("$.paybillOrTill").value("+254712345678"))
+                .andExpect(jsonPath("$.accountFormat").doesNotExist());
+
+        // Admin sees records for both landlords
+        mvc.perform(get("/api/v1/admin/clients").header("Authorization", adminAuth))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.id==" + cAId + ")].paybillOrTill").value("522522"))
+                .andExpect(jsonPath("$[?(@.id==" + cBId + ")].paybillOrTill").value("+254712345678"));
+
+        // Create Tenant A (under Landlord A) and Tenant B (under Landlord B)
+        String tAResp = mvc.perform(post("/api/v1/admin/tenancies").header("Authorization", adminAuth)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"unitId\":" + uAId + ",\"fullName\":\"Tenant RC A\",\"email\":\"ten.rca@example.com\",\"phone\":\"+254700555333\",\"startDate\":\"2026-11-01\"}"))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        String tAInvite = JsonPath.read(tAResp, "$.inviteToken");
+        mvc.perform(post("/api/v1/auth/set-password")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"token\":\"" + tAInvite + "\",\"newPassword\":\"TenantPass-123\",\"consent\":true}"))
+                .andExpect(status().isOk());
+        String tAJwt = "Bearer " + loginAs("ten.rca@example.com", "TenantPass-123", "10.0.0.50");
+
+        String tBResp = mvc.perform(post("/api/v1/admin/tenancies").header("Authorization", adminAuth)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"unitId\":" + uBId + ",\"fullName\":\"Tenant RC B\",\"email\":\"ten.rcb@example.com\",\"phone\":\"+254700555444\",\"startDate\":\"2026-11-01\"}"))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        String tBInvite = JsonPath.read(tBResp, "$.inviteToken");
+        mvc.perform(post("/api/v1/auth/set-password")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"token\":\"" + tBInvite + "\",\"newPassword\":\"TenantPass-123\",\"consent\":true}"))
+                .andExpect(status().isOk());
+        String tBJwt = "Bearer " + loginAs("ten.rcb@example.com", "TenantPass-123", "10.0.0.51");
+
+        // Each tenant sees ONLY their own landlord's rent collection details
+        mvc.perform(get("/api/v1/tenant/rent").header("Authorization", tAJwt))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.paybillOrTill").value("522522"))
+                .andExpect(jsonPath("$.accountFormat").value("Unit {unit}"));
+
+        mvc.perform(get("/api/v1/tenant/rent").header("Authorization", tBJwt))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.paybillOrTill").value("+254712345678"))
+                .andExpect(jsonPath("$.accountFormat").doesNotExist());
     }
 
     private String login() throws Exception {

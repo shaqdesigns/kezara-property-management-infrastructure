@@ -76,4 +76,10 @@ public class AdminRequestController {
                                 @AuthenticationPrincipal AuthUser actor) {
         return requests.complete(id, body != null ? body : new CompleteRequest(null, null), actor);
     }
+
+    @PostMapping("/{id}/remind-landlord")
+    @Operation(summary = "Send an approval reminder notification to the landlord")
+    public RequestView remindLandlord(@PathVariable Long id, @AuthenticationPrincipal AuthUser actor) {
+        return requests.remindLandlord(id, actor);
+    }
 }

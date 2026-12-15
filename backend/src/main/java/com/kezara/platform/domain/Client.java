@@ -1,5 +1,6 @@
 package com.kezara.platform.domain;
 
+import com.kezara.platform.domain.Enums.RentCollectionMethod;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -29,6 +30,16 @@ public class Client {
 
     @Column(name = "phone", nullable = false, length = 20)
     private String phone;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "rent_collection_method", length = 20)
+    private RentCollectionMethod rentCollectionMethod;
+
+    @Column(name = "paybill_or_till", length = 40)
+    private String paybillOrTill;
+
+    @Column(name = "account_format", length = 80)
+    private String accountFormat;
 
     @Column(name = "client_type", nullable = false, length = 20)
     private String clientType = "LANDLORD";

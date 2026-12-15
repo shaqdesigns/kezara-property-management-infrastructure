@@ -1,7 +1,7 @@
 <%- include('../partials/head') %>
 <%- include('../partials/header') %>
 
-<section class="page-hero">
+<section class="page-hero page-hero--house-hunting">
   <div class="wrap">
     <p class="eyebrow">House Hunting</p>
     <h1>Available units to let</h1>
@@ -47,6 +47,10 @@
                   <source src="/media/listings/<%= vid.id %>" type="<%= vid.contentType %>">
                 </video>
               <% }) %>
+            </div>
+          <% } else { %>
+            <div class="card-media">
+              <img src="/img/buildings/house-hunting.jpg" alt="<%= item.propertyName %>">
             </div>
           <% } %>
           <p class="eyebrow"><%= item.county %> &middot; <%= pretty(item.segment) %></p>

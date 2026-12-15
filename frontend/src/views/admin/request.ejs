@@ -25,6 +25,15 @@
 <%- include('_actions', { kind: 'requests', id: r.id, allowed: detail.allowedNextStatuses, staff: staff, assignedId: r.assignedToId, error: error }) %>
 
 <div class="two-col" style="margin-top:20px">
+  <% if (r.status === 'PENDING_LANDLORD') { %>
+  <form method="post" action="/admin/requests/<%= r.id %>/remind-landlord" class="form box">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <h3>Landlord approval reminder</h3>
+    <p class="muted">This request is awaiting landlord approval. Send a reminder notification to the landlord.</p>
+    <button class="btn btn-small" type="submit">Notify landlord</button>
+  </form>
+  <% } %>
+
   <% if (['COMPANY_REVIEW','APPROVED','DECLINED'].includes(r.status)) { %>
   <form method="post" action="/admin/requests/<%= r.id %>/quote" class="form box">
     <input type="hidden" name="_csrf" value="<%= csrfToken %>">

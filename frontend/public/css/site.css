@@ -63,7 +63,7 @@ h1{font-size:clamp(1.8rem,4vw,2.6rem);margin:.2em 0 .4em}
 .actions{display:flex;gap:12px;flex-wrap:wrap}.center-actions{justify-content:center}
 
 /* hero & cards */
-.hero{background:linear-gradient(135deg,var(--navy) 0%,#14356B 100%);color:#fff;padding-block:56px;border-bottom:4px solid var(--gold)}
+.hero{background:linear-gradient(120deg,rgba(7,24,52,.86) 0%,rgba(11,35,74,.74) 55%,rgba(20,53,107,.6) 100%),url('/img/buildings/home-hero.jpg') center/cover no-repeat;color:#fff;padding-block:64px;border-bottom:4px solid var(--gold)}
 .hero h1{color:#fff}
 .hero .lead{color:#DCE6F7}
 .hero .btn{background:var(--gold);border-color:var(--gold);color:var(--navy-d);font-weight:700}
@@ -75,11 +75,18 @@ h1{font-size:clamp(1.8rem,4vw,2.6rem);margin:.2em 0 .4em}
 .hero-card,.card{background:var(--card);color:var(--ink);border:1px solid var(--line);border-top:4px solid var(--gold);border-radius:var(--r);padding:22px}
 .hero-card h2,.hero-card h3,.hero-card .card-title{color:var(--navy)}
 .card-title{font-weight:700;margin-top:0}
+.card-media{margin:-22px -22px 16px;overflow:hidden;border-radius:6px 6px 0 0;aspect-ratio:16/9;background:var(--surface)}
+.card-media img{width:100%;height:100%;object-fit:cover;display:block}
 .steps{padding-left:20px;margin:0}.steps li{margin:.4em 0}.steps li::marker{color:var(--leaf);font-weight:700}
 .cards{display:grid;gap:20px}.three{grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
 .card h3{margin-top:0}.more{font-weight:600;color:var(--navy)}
 .band{background:var(--surface);border-block:1px solid var(--line)}
-.page-hero{background:linear-gradient(135deg,var(--navy) 0%,#14356B 100%);color:#fff;padding-block:36px;border-bottom:3px solid var(--gold)}
+.page-hero{background:linear-gradient(120deg,rgba(7,24,52,.86) 0%,rgba(11,35,74,.74) 55%,rgba(20,53,107,.58) 100%),url('/img/buildings/home-hero.jpg') center/cover no-repeat;color:#fff;padding-block:48px;border-bottom:3px solid var(--gold)}
+.page-hero--property-management,.page-hero--contact{background-image:linear-gradient(120deg,rgba(7,24,52,.86) 0%,rgba(11,35,74,.74) 55%,rgba(20,53,107,.58) 100%),url('/img/buildings/property-management.jpg')}
+.page-hero--facilities-maintenance,.page-hero--request,.page-hero--track{background-image:linear-gradient(120deg,rgba(7,24,52,.86) 0%,rgba(11,35,74,.74) 55%,rgba(20,53,107,.58) 100%),url('/img/buildings/facilities-maintenance.jpg')}
+.page-hero--construction-infrastructure,.page-hero--quote{background-image:linear-gradient(120deg,rgba(7,24,52,.86) 0%,rgba(11,35,74,.74) 55%,rgba(20,53,107,.58) 100%),url('/img/buildings/construction-infrastructure.jpg')}
+.page-hero--house-hunting{background-image:linear-gradient(120deg,rgba(7,24,52,.86) 0%,rgba(11,35,74,.74) 55%,rgba(20,53,107,.58) 100%),url('/img/buildings/house-hunting.jpg')}
+.page-hero--about{background-image:linear-gradient(120deg,rgba(7,24,52,.86) 0%,rgba(11,35,74,.74) 55%,rgba(20,53,107,.58) 100%),url('/img/buildings/home-hero.jpg')}
 .page-hero h1{color:#fff}
 .page-hero .lead{color:#DCE6F7}
 .ticks{padding-left:0;list-style:none}.ticks li{padding-left:28px;position:relative;margin:.5em 0}
@@ -90,6 +97,7 @@ h1{font-size:clamp(1.8rem,4vw,2.6rem);margin:.2em 0 .4em}
 /* forms */
 .form fieldset{border:1px solid var(--line);border-radius:var(--r);margin:0 0 20px;padding:16px 18px;background:#fff}
 .form legend{font-weight:700;padding:0 6px;color:var(--navy)}
+[hidden]{display:none !important}
 .field{margin:0 0 14px}
 .field label{display:block;font-weight:600;margin-bottom:4px;color:var(--navy)}
 .field input:not([type=checkbox]),.field select,.field textarea{width:100%;padding:10px 12px;font:inherit;border:1px solid #B7C2D4;border-radius:8px;background:#fff;color:var(--ink)}

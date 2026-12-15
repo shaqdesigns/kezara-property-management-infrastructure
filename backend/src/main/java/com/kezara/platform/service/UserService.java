@@ -1,5 +1,6 @@
 package com.kezara.platform.service;
 
+import com.kezara.platform.domain.Enums.Role;
 import com.kezara.platform.domain.User;
 import com.kezara.platform.dto.Dtos.UserCreate;
 import com.kezara.platform.dto.Dtos.UserView;
@@ -39,6 +40,7 @@ public class UserService {
 
     @Transactional(readOnly = true)
     public List<UserView> listActive() {
-        return users.findByActiveTrueOrderByFullNameAsc().stream().map(UserView::from).toList();
+        return users.findByActiveTrueAndRoleInOrderByFullNameAsc(List.of(Role.ADMIN, Role.STAFF))
+                .stream().map(UserView::from).toList();
     }
 }

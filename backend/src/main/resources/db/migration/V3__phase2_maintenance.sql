@@ -56,7 +56,7 @@ IF COL_LENGTH('dbo.service_requests', 'sub_type') IS NULL
 IF COL_LENGTH('dbo.service_requests', 'approved_by') IS NULL
 BEGIN
     ALTER TABLE dbo.service_requests ADD approved_by BIGINT NULL;
-    ALTER TABLE dbo.service_requests ADD CONSTRAINT FK_sr_approved_by FOREIGN KEY (approved_by) REFERENCES dbo.users(id);
+    EXEC('ALTER TABLE dbo.service_requests ADD CONSTRAINT FK_sr_approved_by FOREIGN KEY (approved_by) REFERENCES dbo.users(id)');
 END
 IF COL_LENGTH('dbo.service_requests', 'approved_at') IS NULL
     ALTER TABLE dbo.service_requests ADD approved_at DATETIME2(0) NULL;
@@ -67,7 +67,7 @@ IF COL_LENGTH('dbo.service_requests', 'decline_reason') IS NULL
 IF COL_LENGTH('dbo.service_requests', 'cost_bearer') IS NULL
 BEGIN
     ALTER TABLE dbo.service_requests ADD cost_bearer VARCHAR(20) NULL;
-    ALTER TABLE dbo.service_requests ADD CONSTRAINT CK_sr_cost_bearer CHECK (cost_bearer IS NULL OR cost_bearer IN ('LANDLORD','TENANT','COMPANY'));
+    EXEC('ALTER TABLE dbo.service_requests ADD CONSTRAINT CK_sr_cost_bearer CHECK (cost_bearer IS NULL OR cost_bearer IN (''LANDLORD'',''TENANT'',''COMPANY''))');
 END
 IF COL_LENGTH('dbo.service_requests', 'quoted_amount') IS NULL
     ALTER TABLE dbo.service_requests ADD quoted_amount DECIMAL(12,2) NULL;
@@ -78,7 +78,7 @@ IF COL_LENGTH('dbo.service_requests', 'scheduled_at') IS NULL
 IF COL_LENGTH('dbo.service_requests', 'vendor_id') IS NULL
 BEGIN
     ALTER TABLE dbo.service_requests ADD vendor_id BIGINT NULL;
-    ALTER TABLE dbo.service_requests ADD CONSTRAINT FK_sr_vendor FOREIGN KEY (vendor_id) REFERENCES dbo.vendors(id);
+    EXEC('ALTER TABLE dbo.service_requests ADD CONSTRAINT FK_sr_vendor FOREIGN KEY (vendor_id) REFERENCES dbo.vendors(id)');
 END
 IF COL_LENGTH('dbo.service_requests', 'reminder_sent_at') IS NULL
     ALTER TABLE dbo.service_requests ADD reminder_sent_at DATETIME2(0) NULL;

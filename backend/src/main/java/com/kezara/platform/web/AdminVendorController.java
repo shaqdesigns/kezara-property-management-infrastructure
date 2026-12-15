@@ -1,5 +1,6 @@
 package com.kezara.platform.web;
 
+import com.kezara.platform.domain.Enums.RequestCategory;
 import com.kezara.platform.dto.Dtos.VendorCreate;
 import com.kezara.platform.dto.Dtos.VendorView;
 import com.kezara.platform.service.VendorService;
@@ -26,8 +27,9 @@ public class AdminVendorController {
 
     @GetMapping
     @Operation(summary = "List technicians and vendors")
-    public List<VendorView> list(@RequestParam(defaultValue = "false") boolean activeOnly) {
-        return vendors.listAll(activeOnly);
+    public List<VendorView> list(@RequestParam(defaultValue = "false") boolean activeOnly,
+                                 @RequestParam(required = false) RequestCategory trade) {
+        return vendors.listAll(activeOnly, trade);
     }
 
     @PostMapping

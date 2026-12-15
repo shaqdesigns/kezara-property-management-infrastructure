@@ -135,12 +135,12 @@
 </table></div>
 
 <h2>Add a unit</h2>
-<form method="post" action="/admin/properties/<%= property.id %>/units" class="form box">
-  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+<form method="post" action="/admin/properties/<%= property.id %>/units?_csrf=<%= encodeURIComponent(csrfToken) %>" enctype="multipart/form-data" class="form box">
   <div class="field"><label for="u-num">Unit number</label><input id="u-num" name="unitNumber" required maxlength="30" placeholder="e.g. 4B"></div>
   <div class="field"><label for="u-floor">Floor (optional)</label><input id="u-floor" name="floorLabel" maxlength="40"></div>
   <div class="field"><label for="u-type">Type (optional)</label><input id="u-type" name="unitType" maxlength="40" placeholder="e.g. 2BR"></div>
   <div class="field"><label for="u-rent">Monthly rent KES (optional)</label><input id="u-rent" name="monthlyRent" type="number" step="0.01" min="0"></div>
+  <div class="field"><label for="u-files">Unit photos or videos (optional, up to 10 photos &amp; 2 videos)</label><input id="u-files" name="files" type="file" accept="image/*,video/mp4,video/webm" multiple></div>
   <button class="btn" type="submit">Add unit</button>
 </form>
 

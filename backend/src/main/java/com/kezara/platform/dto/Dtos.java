@@ -169,18 +169,31 @@ public final class Dtos {
             @NotBlank @Pattern(regexp = KE_PHONE, message = "Enter a valid Kenyan phone number") String phone,
             @Size(max = 20) String clientType,
             Long sourceLeadId,
-            boolean createLogin) {}
+            boolean createLogin,
+            RentCollectionMethod rentCollectionMethod,
+            @Size(max = 40) String paybillOrTill,
+            @Size(max = 80) String accountFormat) {}
 
     public record ClientView(
             Long id, String fullName, String companyName, String email, String phone,
             String clientType, Long userId, boolean active, Instant terminatedAt,
-            Instant createdAt, String inviteToken) {
+            Instant createdAt, String inviteToken, RentCollectionMethod rentCollectionMethod,
+            String paybillOrTill, String accountFormat) {
         public static ClientView from(Client c, String inviteToken) {
             return new ClientView(c.getId(), c.getFullName(), c.getCompanyName(), c.getEmail(),
                     c.getPhone(), c.getClientType(), c.getUser() == null ? null : c.getUser().getId(),
-                    c.isActive(), c.getTerminatedAt(), c.getCreatedAt(), inviteToken);
+                    c.isActive(), c.getTerminatedAt(), c.getCreatedAt(), inviteToken,
+                    c.getRentCollectionMethod(), c.getPaybillOrTill(), c.getAccountFormat());
         }
     }
+
+    public record RentCollectionUpdate(
+            @NotNull RentCollectionMethod rentCollectionMethod,
+            @NotBlank @Size(max = 40) String paybillOrTill,
+            @Size(max = 80) String accountFormat) {}
+
+    public record RentCollectionView(
+            RentCollectionMethod rentCollectionMethod, String paybillOrTill, String accountFormat) {}
 
     public record PropertyCreate(
             @NotNull Long clientId,
@@ -349,6 +362,7 @@ public final class Dtos {
             @NotNull LocalDate scheduledDate,
             @NotNull TimeSlot timeSlot,
             @NotNull BookingRecurrence recurrence,
+            @NotNull PaymentMethod paymentMethod,
             @Size(max = 60) String paymentRef,
             @Size(max = 500) String notes) {}
 
@@ -361,7 +375,8 @@ public final class Dtos {
             Long unitId, String unitNumber, String propertyName,
             Long bookedById, String bookedByName,
             LocalDate scheduledDate, TimeSlot timeSlot, BookingRecurrence recurrence,
-            BigDecimal quotedPrice, CleaningPayer payer, String paymentRef,
+            BigDecimal quotedPrice, CleaningPayer payer, PaymentMethod paymentMethod,
+            PaymentStatus paymentStatus, String paymentRef,
             BookingStatus status, Long cleanerId, String cleanerName, String notes,
             Instant createdAt) {
         public static CleaningBookingView from(CleaningBooking b) {
@@ -370,7 +385,8 @@ public final class Dtos {
                     b.getUnit().getId(), b.getUnit().getUnitNumber(), b.getUnit().getProperty().getName(),
                     b.getBookedBy().getId(), b.getBookedBy().getFullName(),
                     b.getScheduledDate(), b.getTimeSlot(), b.getRecurrence(),
-                    b.getQuotedPrice(), b.getPayer(), b.getPaymentRef(),
+                    b.getQuotedPrice(), b.getPayer(), b.getPaymentMethod(),
+                    b.getPaymentStatus(), b.getPaymentRef(),
                     b.getStatus(), b.getCleaner() == null ? null : b.getCleaner().getId(),
                     b.getCleaner() == null ? null : b.getCleaner().getFullName(),
                     b.getNotes(), b.getCreatedAt());
